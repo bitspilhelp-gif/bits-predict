@@ -35,6 +35,8 @@ type OutcomeMeta = {
   id: string;
   label: string;
   price?: number;
+  /** Current LMSR q — see the anchored-reconstruction comment in allRows below. */
+  q?: number;
 };
 
 export type ChartRow = {
@@ -74,16 +76,10 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     return map;
   }, [outcomes]);
 
-  // Reconstruct exact historical price curve using LMSR math
+  // Reconstruct the historical price curve using LMSR math.
   const allRows: ChartRow[] = useMemo(() => {
     const N = outcomes.length;
     if (N === 0) return [];
-
-    const q = new Array(N).fill(0);
-    const initialPrices: Record<string, number> = {};
-    outcomes.forEach((o, i) => {
-      initialPrices[o.id] = lmsrPrice(q, b, i);
-    });
 
     // Wall-clock time is genuinely part of this chart's output (it's what
     // draws the line to "now"); the memo's other deps (tradeData, outcomes,
@@ -94,37 +90,60 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     // eslint-disable-next-line react-hooks/purity -- see comment above
     const now = Date.now();
 
-    const rows: ChartRow[] = [];
+    const initialRow = (): ChartRow => {
+      const qZero = new Array(N).fill(0);
+      const row: ChartRow = { t: Math.min(openTimestamp, now - 60000) };
+      outcomes.forEach((o, i) => (row[o.id] = lmsrPrice(qZero, b, i)));
+      return row;
+    };
 
-    // 1. Initial point at market start
-    rows.push({
-      t: Math.min(openTimestamp, now - 60000),
-      ...initialPrices,
-    });
+    const trades = tradeData ?? [];
 
-    // 2. Replay trades in chronological order
-    if (tradeData && tradeData.length > 0) {
-      for (const t of tradeData) {
+    // Anchored reconstruction: start from the market's TRUE current q (the
+    // outcomes prop's `q`, same value TradePanel/hero cards already show)
+    // and walk trades BACKWARD, undoing each one, instead of replaying
+    // forward from q=0. This guarantees the rightmost point always matches
+    // reality exactly. Forward-replay-from-genesis looks equivalent in the
+    // common case, but silently diverges from truth for any market whose
+    // outcomes.q was ever adjusted outside of a trade (e.g. an admin
+    // liquidity rescale, see 0011_scale_liquidity_10x.sql) — the replay
+    // has no way to see that adjustment, since no trade row represents it.
+    const haveCurrentQ = outcomes.every((o) => typeof o.q === "number");
+    if (haveCurrentQ) {
+      const qNow = outcomes.map((o) => o.q as number);
+      const q = qNow.slice();
+      const descRows: ChartRow[] = [];
+
+      for (let k = trades.length - 1; k >= 0; k--) {
+        const t = trades[k];
+        const row: ChartRow = { t: new Date(t.created_at).getTime() };
+        outcomes.forEach((o, i) => (row[o.id] = lmsrPrice(q, b, i)));
+        descRows.push(row);
+
         const idx = outcomeIndexMap.get(t.outcome_id);
-        if (idx !== undefined && idx >= 0) {
-          q[idx] += Number(t.shares);
-        }
-
-        const point: ChartRow = { t: new Date(t.created_at).getTime() };
-        outcomes.forEach((o, i) => {
-          point[o.id] = lmsrPrice(q, b, i);
-        });
-        rows.push(point);
+        if (idx !== undefined && idx >= 0) q[idx] -= Number(t.shares);
       }
+
+      const latestRow: ChartRow = { t: now };
+      outcomes.forEach((o, i) => (latestRow[o.id] = lmsrPrice(qNow, b, i)));
+
+      return [initialRow(), ...descRows.reverse(), latestRow];
     }
 
-    // 3. Current latest state point (extends line to right edge)
-    const latestPoint: ChartRow = { t: now };
-    outcomes.forEach((o, i) => {
-      latestPoint[o.id] = lmsrPrice(q, b, i);
-    });
-    rows.push(latestPoint);
-
+    // Fallback for any caller not yet passing q: forward replay from
+    // genesis, as before.
+    const q = new Array(N).fill(0);
+    const rows: ChartRow[] = [initialRow()];
+    for (const t of trades) {
+      const idx = outcomeIndexMap.get(t.outcome_id);
+      if (idx !== undefined && idx >= 0) q[idx] += Number(t.shares);
+      const row: ChartRow = { t: new Date(t.created_at).getTime() };
+      outcomes.forEach((o, i) => (row[o.id] = lmsrPrice(q, b, i)));
+      rows.push(row);
+    }
+    const latestRow: ChartRow = { t: now };
+    outcomes.forEach((o, i) => (latestRow[o.id] = lmsrPrice(q, b, i)));
+    rows.push(latestRow);
     return rows;
   }, [outcomes, b, opensAt, tradeData, outcomeIndexMap]);
 

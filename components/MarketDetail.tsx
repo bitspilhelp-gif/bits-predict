@@ -152,7 +152,7 @@ export default function MarketDetail({
             marketId={market.id}
             b={market.b}
             opensAt={market.opens_at}
-            outcomes={liveOutcomes.map((o) => ({ id: o.id, label: o.label, price: o.price }))}
+            outcomes={liveOutcomes.map((o) => ({ id: o.id, label: o.label, price: o.price, q: o.q }))}
             onScrub={setScrubRow}
           />
 

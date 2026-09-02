@@ -7,7 +7,7 @@ import { formatPoints, formatPrice, timeUntil } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
 import { createClient } from "@/lib/supabase/client";
 import SpotlightBorder from "@/components/SpotlightBorder";
-import LiveRoundStrip from "@/components/LiveRoundStrip";
+import LiveRoundSection from "@/components/LiveRoundSection";
 
 const SPARKLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -77,6 +77,9 @@ export default function FeaturedHero({ markets }: { markets: SnapshotMarket[] })
           <SpotlightCard market={gensecMarket} roleTitle="SU General Secretary" sparklines={sparklines} />
         )}
       </div>
+
+      {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
+      {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
     </section>
   );
 }
@@ -162,18 +165,15 @@ function SpotlightCard({
           </div>
         </div>
 
-        <div>
-          <div className="mt-4 flex items-center justify-between border-t-2 border-white/20 pt-3 font-mono text-xs">
-            <span className="tabular-nums text-steel">{formatPoints(totalVol)} PTS 24H VOL</span>
-            <Link
-              href={`/m/${market.slug}`}
-              className="inline-flex items-center gap-1 font-bold uppercase text-acid hover:text-foreground"
-            >
-              <span>Trade {roleTitle}</span>
-              <span>→</span>
-            </Link>
-          </div>
-          <LiveRoundStrip parentMarketId={market.id} />
+        <div className="mt-4 flex items-center justify-between border-t-2 border-white/20 pt-3 font-mono text-xs">
+          <span className="tabular-nums text-steel">{formatPoints(totalVol)} PTS 24H VOL</span>
+          <Link
+            href={`/m/${market.slug}`}
+            className="inline-flex items-center gap-1 font-bold uppercase text-acid hover:text-foreground"
+          >
+            <span>Trade {roleTitle}</span>
+            <span>→</span>
+          </Link>
         </div>
       </div>
     </SpotlightBorder>

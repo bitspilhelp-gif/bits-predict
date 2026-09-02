@@ -10,6 +10,13 @@ export function formatShares(n: number): string {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 }
 
+/** Live `M:SS` countdown — for short-lived (minutes, not days) windows like a round market. */
+export function formatCountdown(closesAt: string): string {
+  const ms = Math.max(0, new Date(closesAt).getTime() - Date.now());
+  const sec = Math.ceil(ms / 1000);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
 export function timeUntil(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return "closed";

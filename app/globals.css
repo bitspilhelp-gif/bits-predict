@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+/*
+ * Cyber-Exchange theme. Deliberately a single committed dark identity, not
+ * a light/dark toggle — Hyperliquid/Polymarket-style trading terminals
+ * don't adapt to system preference, they commit to black.
+ */
+:root {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #ffffff;
+  --steel: #8a8a8a;
+  --acid: #ccff00;
+  --cyan: #00e5ff;
+  --violet: #8b5cf6;
+  --crimson: #ff3366;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-steel: var(--steel);
+  --color-acid: var(--acid);
+  --color-cyan: var(--cyan);
+  --color-violet: var(--violet);
+  --color-crimson: var(--crimson);
+
+  --font-sans: var(--font-display), "Arial Narrow", sans-serif;
+  --font-mono: var(--font-mono-label), "Courier New", monospace;
+
+  /* Sharp 90° corners everywhere — no exceptions, including pills/dots. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-full: 0px;
+
+  /* Hard offset shadows, zero blur — box-shadow: Npx Npx 0 0 color. */
+  --shadow-brutal-sm: 2px 2px 0 0 var(--foreground);
+  --shadow-brutal: 4px 4px 0 0 var(--foreground);
+  --shadow-brutal-lg: 6px 6px 0 0 var(--foreground);
+  --shadow-brutal-acid: 4px 4px 0 0 var(--acid);
+  --shadow-brutal-inv: 4px 4px 0 0 var(--background);
+
+  /* Duration is set per-instance (TickerTape.tsx) from the track's actual
+     width so speed (px/s) stays constant and readable regardless of how
+     many markets are open — a fixed duration gets faster as more items
+     get added. 60s is just the fallback before that measurement lands. */
+  --animate-marquee: marquee var(--marquee-duration, 60s) linear infinite;
+  --animate-pulse-ring: pulse-ring 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--acid) 80%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--acid) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--acid) 0%, transparent);
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--acid);
+  color: #000000;
+}
+
+/* Spotlight-border cursor glow: a blurred radial gradient sits just behind
+ * the card (inset slightly negative, z-index -1) tracking the cursor via
+ * CSS custom properties written directly to the DOM on `pointermove` (no
+ * React state, so hovering never triggers a re-render). The card itself
+ * keeps its own always-on solid border/background on top — this glow only
+ * ever reads as a halo peeking out around the edges, brightest nearest the
+ * cursor.
+ */
+.spotlight {
+  position: relative;
+  z-index: 0;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-color: var(--acid);
+}
+
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  background: radial-gradient(
+    280px circle at var(--spot-x) var(--spot-y),
+    var(--spot-color),
+    transparent 65%
+  );
+  opacity: 0;
+  filter: blur(6px);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.spotlight:hover::before {
+  opacity: 0.9;
+}
+
+/* Trade-execution feedback: neon edge-sweep + expanding pulse ring. */
+.trade-pulse {
+  animation: var(--animate-pulse-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight::before,
+  .trade-pulse,
+  .animate-marquee {
+    animation: none !important;
+    transition: none !important;
+  }
+}

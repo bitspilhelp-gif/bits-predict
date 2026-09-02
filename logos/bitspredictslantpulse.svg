@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round">
+  <style>
+    .a { animation: bp-fade 1.4s ease-in-out infinite alternate; }
+    .b { animation: bp-fade 1.4s ease-in-out .7s infinite alternate; }
+    @keyframes bp-fade { from { opacity: 1; } to { opacity: .22; } }
+    @media (prefers-reduced-motion: reduce) { .a, .b { animation: none; opacity: 1; } }
+  </style>
+  <path class="a" d="M12 42 L24 14 L34 14 L22 42 Z"/>
+  <path class="b" d="M30 50 L42 22 L52 22 L40 50 Z"/>
+</svg>

@@ -1,0 +1,70 @@
+"use client";
+
+import useSWR from "swr";
+import { createClient } from "@/lib/supabase/client";
+import { formatPoints, formatShares, formatPrice } from "@/lib/format";
+import { LoadingLogo } from "@/components/Logo";
+
+type TapeRow = {
+  id: number;
+  shares: number;
+  cost: number;
+  price_after: number;
+  created_at: string;
+  profiles: { display_name: string } | null;
+  outcomes: { label: string } | null;
+};
+
+async function fetchTape(marketId: string): Promise<TapeRow[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("trades")
+    .select("id, shares, cost, price_after, created_at, profiles(display_name), outcomes(label)")
+    .eq("market_id", marketId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  return (data ?? []) as unknown as TapeRow[];
+}
+
+export default function TradeTape({ marketId }: { marketId: string }) {
+  const { data, isLoading } = useSWR(["trade-tape", marketId], () => fetchTape(marketId), {
+    refreshInterval: 5000,
+  });
+
+  if (isLoading && !data) {
+    return (
+      <div className="flex h-28 items-center justify-center border-2 border-white/20 bg-white/5">
+        <LoadingLogo />
+      </div>
+    );
+  }
+
+  if (!data || data.length === 0) {
+    return <p className="font-mono text-xs text-steel">No trades recorded on this market yet.</p>;
+  }
+
+  return (
+    <ul className="divide-y divide-white/10 font-mono text-xs">
+      {data.map((t) => {
+        const isBuy = t.shares > 0;
+        return (
+          <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <span className={`font-bold ${isBuy ? "text-acid" : "text-crimson"}`}>
+                {isBuy ? "BUY" : "SELL"}
+              </span>{" "}
+              <span className="text-steel">{formatShares(Math.abs(t.shares))} sh</span>{" "}
+              <span className="font-medium text-foreground">{t.outcomes?.label ?? "—"}</span>{" "}
+              <span className="text-steel">@{t.profiles?.display_name ?? "trader"}</span>
+            </div>
+            <div className="shrink-0 text-right tabular-nums text-steel">
+              <span className="font-bold text-foreground">{formatPoints(Math.abs(t.cost))} pts</span>{" "}
+              <span className="text-steel">({formatPrice(t.price_after)})</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

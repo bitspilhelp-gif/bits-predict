@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useSnapshot } from "@/lib/useSnapshot";
 import MarketCard from "@/components/MarketCard";
 import FeaturedHero from "@/components/FeaturedHero";
+import LiveRoundSection from "@/components/LiveRoundSection";
 import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
@@ -121,6 +122,10 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
   const markets = useMemo(() => snapshot?.markets ?? [], [snapshot]);
 
+  const prezMarket = markets.find((m) => m.slug === "su-president-2026");
+  const gensecMarket = markets.find((m) => m.slug === "su-gensec-2026");
+  const hasLiveTrack = prezMarket?.status === "open" || gensecMarket?.status === "open";
+
   // Tab count calculations
   const counts = useMemo(() => {
     const map: Record<DashboardTab, number> = {
@@ -234,6 +239,19 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
       {/* Featured Executive Spotlight (Live President & GenSec Odds) */}
       <FeaturedHero markets={markets} />
+
+      {/* Live Markets — 5-minute "who's leading" rounds on the two headline
+          races, always visible regardless of which category tab is active
+          below (same reasoning as the hero spotlight above it). */}
+      {hasLiveTrack && (
+        <section className="space-y-4 border-b-2 border-white/20 pb-6">
+          <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
+            Live Markets
+          </h2>
+          {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
+          {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
+        </section>
+      )}
 
       {/* Category Navigation */}
       <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">

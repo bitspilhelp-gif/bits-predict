@@ -18,17 +18,31 @@ type RawTrade = { outcome_id: string; shares: number; created_at: string };
 // LMSR replay below in case a market runs far hotter than projected,
 // rather than letting either grow without bound.
 const TRADE_HISTORY_LIMIT = 5000;
+// PostgREST caps every response at 1000 rows regardless of .limit() — a
+// single request for TRADE_HISTORY_LIMIT silently truncates to the most
+// recent 1000 on any market that's actually traded past that (confirmed
+// live: su-president-2026 already has 1000+ trades). Paginate to actually
+// honor the cap above instead of a silent, smaller one.
+const PAGE_SIZE = 1000;
 
 async function fetchTrades(marketId: string): Promise<RawTrade[]> {
   const supabase = createClient();
-  const { data, error } = await supabase
-    .from("trades")
-    .select("outcome_id, shares, created_at")
-    .eq("market_id", marketId)
-    .order("created_at", { ascending: false })
-    .limit(TRADE_HISTORY_LIMIT);
-  if (error) throw error;
-  return (data ?? []).slice().reverse();
+  const all: RawTrade[] = [];
+  let offset = 0;
+  while (all.length < TRADE_HISTORY_LIMIT) {
+    const { data, error } = await supabase
+      .from("trades")
+      .select("outcome_id, shares, created_at")
+      .eq("market_id", marketId)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    all.push(...page);
+    if (page.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+  return all.reverse();
 }
 
 type OutcomeMeta = {
@@ -54,7 +68,8 @@ type Props = {
 
 const PALETTE = CANDIDATE_COLORS;
 
-type TimeRange = "1H" | "6H" | "24H" | "ALL";
+type TimeRange = "15M" | "1H" | "6H" | "24H" | "ALL";
+type YAxisMode = "fixed" | "auto";
 
 export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onScrub }: Props) {
   // SWR caches/dedupes across mounts (revisiting the market page no longer
@@ -66,6 +81,7 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     { refreshInterval: 5000 }
   );
   const [timeRange, setTimeRange] = useState<TimeRange>("ALL");
+  const [yAxisMode, setYAxisMode] = useState<YAxisMode>("fixed");
   const [hiddenOutcomes, setHiddenOutcomes] = useState<Set<string>>(new Set());
   const [hoveredOutcomeId, setHoveredOutcomeId] = useState<string | null>(null);
 
@@ -156,7 +172,9 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     // eslint-disable-next-line react-hooks/purity -- see comment above
     const now = Date.now();
     const durationMs =
-      timeRange === "1H"
+      timeRange === "15M"
+        ? 15 * 60 * 1000
+        : timeRange === "1H"
         ? 1 * 60 * 60 * 1000
         : timeRange === "6H"
         ? 6 * 60 * 60 * 1000
@@ -182,6 +200,30 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     if (filteredRows.length === 0) return ["dataMin", "dataMax"];
     return [filteredRows[0].t, filteredRows[filteredRows.length - 1].t];
   }, [filteredRows]);
+
+  // Auto-fit zooms the Y-axis to whatever price range the *visible* (not
+  // hidden) series actually cover in the current time window — much more
+  // readable than a fixed 0-100% scale once a candidate settles into a
+  // narrow band. Padded by 10% of the range (min 2 points) so lines don't
+  // touch the plot edges.
+  const yDomain = useMemo<[number, number]>(() => {
+    if (yAxisMode === "fixed") return [0, 1];
+    let min = Infinity;
+    let max = -Infinity;
+    for (const row of filteredRows) {
+      for (const o of outcomes) {
+        if (hiddenOutcomes.has(o.id)) continue;
+        const v = row[o.id];
+        if (typeof v === "number") {
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+      }
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+    const pad = Math.max(0.02, (max - min) * 0.1);
+    return [Math.max(0, min - pad), Math.min(1, max + pad)];
+  }, [yAxisMode, filteredRows, outcomes, hiddenOutcomes]);
 
   const handleMouseMove = (e: { activeTooltipIndex?: number | string | null } | null) => {
     // Odds-scrubbing: report the hovered row up so MarketDetail's summary
@@ -252,18 +294,32 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
           </span>
         </div>
 
-        <div className="flex items-center border border-white/30 bg-black p-0.5 font-mono text-xs">
-          {(["1H", "6H", "24H", "ALL"] as TimeRange[]).map((r) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center border border-white/30 bg-black p-0.5 font-mono text-xs">
             <button
-              key={r}
-              onClick={() => setTimeRange(r)}
+              onClick={() => setYAxisMode((m) => (m === "fixed" ? "auto" : "fixed"))}
+              title={yAxisMode === "auto" ? "Zoomed to the visible price range — click for fixed 0-100%" : "Fixed 0-100% — click to auto-fit the visible price range"}
               className={`px-2.5 py-0.5 font-bold transition-colors ${
-                timeRange === r ? "bg-cyan text-black" : "text-steel hover:text-foreground"
+                yAxisMode === "auto" ? "bg-violet text-black" : "text-steel hover:text-foreground"
               }`}
             >
-              {r}
+              {yAxisMode === "auto" ? "AUTO" : "0–100%"}
             </button>
-          ))}
+          </div>
+
+          <div className="flex items-center border border-white/30 bg-black p-0.5 font-mono text-xs">
+            {(["15M", "1H", "6H", "24H", "ALL"] as TimeRange[]).map((r) => (
+              <button
+                key={r}
+                onClick={() => setTimeRange(r)}
+                className={`px-2.5 py-0.5 font-bold transition-colors ${
+                  timeRange === r ? "bg-cyan text-black" : "text-steel hover:text-foreground"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -335,7 +391,8 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
               tickLine={false}
             />
             <YAxis
-              domain={[0, 1]}
+              domain={yDomain}
+              allowDataOverflow
               tickFormatter={(v) => `${Math.round(v * 100)}%`}
               tick={{ fontSize: 10, fill: "#8a8a8a" }}
               axisLine={{ stroke: "#ffffff30" }}

@@ -96,7 +96,7 @@ const RULES: { title: string; accent: keyof typeof ACCENTS; body: ReactNode }[] 
 
 function StatTile({ label, accent }: { label: string; accent: keyof typeof ACCENTS }) {
   return (
-    <div className={`border-2 ${ACCENTS[accent].border} bg-black px-3 py-2 text-center`}>
+    <div className={`border ${ACCENTS[accent].border} px-3 py-2 text-center`}>
       <span className={`font-mono text-[11px] font-bold uppercase tracking-wider ${ACCENTS[accent].text}`}>
         {label}
       </span>
@@ -106,12 +106,12 @@ function StatTile({ label, accent }: { label: string; accent: keyof typeof ACCEN
 
 export default function RulesPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-4">
+    <main className="mx-auto max-w-2xl space-y-6 p-4 py-8">
       {/* Header */}
-      <div className="flex items-center gap-4 border-b-2 border-white pb-4">
+      <div className="flex items-center gap-4 border-b-2 border-white pb-5">
         <Logo size={48} className="shrink-0 text-acid" />
         <div>
-          <h1 className="text-3xl font-bold uppercase tracking-tight text-foreground">Rules</h1>
+          <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">Rules</h1>
           <p className="mt-0.5 font-mono text-xs text-steel">The whole ruleset. No fine print elsewhere.</p>
         </div>
       </div>
@@ -124,19 +124,16 @@ export default function RulesPage() {
         <StatTile label="FULLY AUDITABLE" accent="crimson" />
       </div>
 
-      {/* Rule cards */}
-      <div className="space-y-4">
-        {RULES.map((rule) => {
-          const { text, border } = ACCENTS[rule.accent];
-          return (
-            <section key={rule.title} className={`border-2 ${border} bg-black p-4 shadow-brutal`}>
-              <h2 className={`font-mono text-xs font-bold uppercase tracking-wider ${text}`}>
-                {rule.title}
-              </h2>
-              <p className="mt-2 font-mono text-xs leading-relaxed text-steel">{rule.body}</p>
-            </section>
-          );
-        })}
+      {/* Rules — one flowing list, divided rather than individually boxed */}
+      <div className="divide-y-2 divide-white/10 border-2 border-white/20">
+        {RULES.map((rule) => (
+          <section key={rule.title} className="p-4">
+            <h2 className={`font-mono text-xs font-bold uppercase tracking-wider ${ACCENTS[rule.accent].text}`}>
+              {rule.title}
+            </h2>
+            <p className="mt-2 font-mono text-xs leading-relaxed text-steel">{rule.body}</p>
+          </section>
+        ))}
       </div>
     </main>
   );

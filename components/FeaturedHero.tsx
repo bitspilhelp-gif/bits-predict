@@ -7,7 +7,6 @@ import { formatPoints, formatPrice, timeUntil } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
 import { createClient } from "@/lib/supabase/client";
 import SpotlightBorder from "@/components/SpotlightBorder";
-import LiveRoundSection from "@/components/LiveRoundSection";
 
 const SPARKLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -77,9 +76,6 @@ export default function FeaturedHero({ markets }: { markets: SnapshotMarket[] })
           <SpotlightCard market={gensecMarket} roleTitle="SU General Secretary" sparklines={sparklines} />
         )}
       </div>
-
-      {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
-      {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
     </section>
   );
 }

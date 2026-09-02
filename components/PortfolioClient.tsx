@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useSnapshot } from "@/lib/useSnapshot";
 import { signInWithGoogle } from "@/app/auth/actions";
+import { SignInButton } from "@/components/SignInButton";
 import { updateUsernameAction, type UsernameActionResult } from "@/app/portfolio/actions";
 import { formatPoints, formatShares, formatPrice } from "@/lib/format";
 import { Logo } from "@/components/Logo";
@@ -25,6 +26,7 @@ type Props = {
   initialBalance: number | null;
   initialPositions: PortfolioPosition[];
   initialSnapshot?: Snapshot;
+  defaultEditing?: boolean;
 };
 
 export default function PortfolioClient({
@@ -33,9 +35,12 @@ export default function PortfolioClient({
   initialBalance,
   initialPositions,
   initialSnapshot,
+  defaultEditing = false,
 }: Props) {
   const [displayName, setDisplayName] = useState(initialDisplayName);
-  const [isEditingUsername, setIsEditingUsername] = useState(false);
+  const [isEditingUsername, setIsEditingUsername] = useState(
+    defaultEditing || initialDisplayName.startsWith("trader_")
+  );
   const { snapshot } = useSnapshot(initialSnapshot);
 
   const [usernameState, usernameAction, isPending] = useActionState<
@@ -58,11 +63,7 @@ export default function PortfolioClient({
         <p className="mb-4 mt-1 font-mono text-xs text-steel">
           Sign in with your campus Google account to view your portfolio and open positions.
         </p>
-        <form action={signInWithGoogle}>
-          <button type="submit" className="border-2 border-acid bg-acid px-4 py-2 font-mono text-xs font-bold uppercase text-black">
-            Sign in with Google
-          </button>
-        </form>
+        <SignInButton variant="hero" label="Sign in with Google" />
       </main>
     );
   }

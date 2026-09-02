@@ -6,7 +6,12 @@ import PortfolioClient, { type PortfolioPosition } from "@/components/PortfolioC
 // user's own session cookie (same pattern as app/layout.tsx's profile
 // fetch) instead of a client-side effect, so signed-in visitors get their
 // portfolio on first paint with no loading flash.
-export default async function PortfolioPage() {
+export default async function PortfolioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ edit?: string }>;
+}) {
+  const { edit } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -41,6 +46,7 @@ export default async function PortfolioPage() {
       initialBalance={profile ? Number(profile.balance) : null}
       initialPositions={(positions ?? []) as unknown as PortfolioPosition[]}
       initialSnapshot={initialSnapshot ?? undefined}
+      defaultEditing={edit === "1"}
     />
   );
 }

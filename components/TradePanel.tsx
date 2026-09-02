@@ -7,6 +7,7 @@ import { LoadingLogo } from "@/components/Logo";
 import { sharesForPoints, previewSell, type TradePreview } from "@/lib/lmsr";
 import { formatPoints, formatPrice, formatShares } from "@/lib/format";
 import { signInWithGoogle } from "@/app/auth/actions";
+import { SignInButton } from "@/components/SignInButton";
 import type { SnapshotOutcome, MarketStatus } from "@/lib/types";
 
 type Props = {
@@ -182,14 +183,7 @@ export default function TradePanel({
         <p className="mb-3 font-mono text-xs text-steel">
           Sign in with your campus Google account to place predictions.
         </p>
-        <form action={signInWithGoogle}>
-          <button
-            type="submit"
-            className="border-2 border-acid bg-acid px-4 py-2 font-mono text-xs font-bold uppercase text-black"
-          >
-            Sign in with Google
-          </button>
-        </form>
+        <SignInButton variant="hero" label="Sign in with Google" />
       </div>
     );
   }

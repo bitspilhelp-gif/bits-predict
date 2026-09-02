@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signInWithGoogle, signOut } from "@/app/auth/actions";
+import { SignInButton } from "@/components/SignInButton";
 import { LogoDraw } from "@/components/Logo";
 import type { Profile } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
@@ -86,14 +87,7 @@ export default function Nav({ profile }: { profile: Profile | null }) {
       </form>
     </div>
   ) : (
-    <form action={signInWithGoogle}>
-      <button
-        type="submit"
-        className="border-2 border-acid bg-acid px-3 py-1.5 font-mono text-xs font-bold uppercase text-black shadow-brutal-acid transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
-      >
-        Sign in with Google
-      </button>
-    </form>
+    <SignInButton variant="nav" label="Sign in with Google" />
   );
 
   return (

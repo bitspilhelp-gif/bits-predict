@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import useSWR from "swr";
+import useSWR, { mutate as globalMutate } from "swr";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingLogo } from "@/components/Logo";
 import { sharesForPoints, previewSell, type TradePreview } from "@/lib/lmsr";
 import { formatPoints, formatPrice, formatShares } from "@/lib/format";
 import { signInWithGoogle } from "@/app/auth/actions";
 import { SignInButton } from "@/components/SignInButton";
+import { BALANCE_SWR_KEY } from "@/components/Nav";
 import type { SnapshotOutcome, MarketStatus } from "@/lib/types";
 
 type Props = {
@@ -160,6 +161,9 @@ export default function TradePanel({
       }),
       { revalidate: false }
     );
+    if (userId) {
+      globalMutate(BALANCE_SWR_KEY(userId), result.balance, { revalidate: false });
+    }
     setAmount("");
     setRefinedPreview(null);
     setRefinedFor(null);

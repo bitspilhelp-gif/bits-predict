@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import CreateMarketForm from "@/components/admin/CreateMarketForm";
 import MarketAdminCard from "@/components/admin/MarketAdminCard";
-import type { Market, Outcome } from "@/lib/types";
+import AnnouncementForm from "@/components/admin/AnnouncementForm";
+import type { Market, Outcome, Announcement } from "@/lib/types";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -25,7 +26,7 @@ export default async function AdminPage() {
   // is_admin check just above — same "server-side re-checking" pattern as
   // the actions in app/admin/actions.ts.
   const admin = createAdminClient();
-  const [{ data: markets }, { data: outcomes }, { data: log }] = await Promise.all([
+  const [{ data: markets }, { data: outcomes }, { data: log }, { data: announcement }] = await Promise.all([
     admin.from("markets").select("*").order("created_at", { ascending: false }),
     admin.from("outcomes").select("*").order("ord"),
     admin
@@ -33,6 +34,7 @@ export default async function AdminPage() {
       .select("id, action, detail, created_at, market_id, profiles(display_name)")
       .order("created_at", { ascending: false })
       .limit(50),
+    admin.from("announcements").select("*").eq("id", 1).single(),
   ]);
 
   const outcomesByMarket = new Map<string, Outcome[]>();
@@ -50,6 +52,8 @@ export default async function AdminPage() {
       <h1 className="text-xl font-semibold">Admin</h1>
 
       <CreateMarketForm />
+
+      <AnnouncementForm initialBody={(announcement as Announcement | null)?.body ?? ""} />
 
       <section>
         <h2 className="mb-3 text-sm font-medium text-zinc-500">Markets</h2>

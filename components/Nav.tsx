@@ -3,11 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import useSWR from "swr";
 import { signInWithGoogle, signOut } from "@/app/auth/actions";
 import { SignInButton } from "@/components/SignInButton";
 import { LogoDraw } from "@/components/Logo";
+import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
+
+const supabase = createClient();
+
+// Shared key: TradePanel mutates this same SWR key on every trade so the
+// nav balance updates instantly, not just on its own poll tick.
+export const BALANCE_SWR_KEY = (userId: string) => ["profile-balance", userId] as const;
 
 // Active tab = cyan, everything else = grey — no per-link special-casing
 // (this used to hardcode "How it Works" cyan and "Admin" violet regardless
@@ -63,8 +71,23 @@ export default function Nav({ profile }: { profile: Profile | null }) {
     ...(profile ? [{ href: "/portfolio", label: "Portfolio" }] : []),
     { href: "/leaderboard", label: "Leaderboard" },
     { href: "/rules", label: "Rules" },
+    { href: "/announcements", label: "Announcements" },
     ...(profile?.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
+
+  // Polls every 5s (same cadence as PriceChart) and picks up TradePanel's
+  // instant mutate() on trade — so this no longer needs a page refresh to
+  // reflect a trade or a balance change from another tab/session.
+  const { data: liveBalance } = useSWR(
+    profile ? BALANCE_SWR_KEY(profile.id) : null,
+    async () => {
+      const { data, error } = await supabase.from("profiles").select("balance").eq("id", profile!.id).single();
+      if (error) throw error;
+      return Number(data.balance);
+    },
+    { fallbackData: profile?.balance, refreshInterval: 5000 }
+  );
+  const balance = liveBalance ?? profile?.balance ?? 0;
 
   const authControl = profile ? (
     <div className="flex items-center gap-2">
@@ -75,7 +98,7 @@ export default function Nav({ profile }: { profile: Profile | null }) {
       >
         <span>@{profile.display_name}</span>
         <span className="h-3 w-px bg-steel" />
-        <span className="tabular-nums text-acid">{formatPoints(profile.balance)} PTS</span>
+        <span className="tabular-nums text-acid">{formatPoints(balance)} PTS</span>
       </Link>
       <form action={signOut}>
         <button

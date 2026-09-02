@@ -44,7 +44,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "su-president-2026",
     question: "Who will win the BITS Pilani Students' Union President election?",
     category: "SU Election",
-    b: 6000,
+    b: 60000,
     description:
       "Resolves to the candidate officially declared as the elected President of the Students' Union for the 2026 term by the Election Commission, BITS Pilani. If NOTA receives the plurality or no candidate is elected, this market resolves to 'None of the Above'.",
     resolutionSource:
@@ -61,7 +61,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "su-gensec-2026",
     question: "Who will win the BITS Pilani Students' Union General Secretary election?",
     category: "SU Election",
-    b: 6000,
+    b: 60000,
     description:
       "Resolves to the candidate officially declared as the elected General Secretary of the Students' Union for the 2026 term by the Election Commission, BITS Pilani. If NOTA receives the plurality or no candidate is elected, this market resolves to 'None of the Above'.",
     resolutionSource:
@@ -78,7 +78,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "drep-2026",
     question: "Who will win the BITS Pilani Day Scholar Representative (D-Rep) election?",
     category: "Day Scholar Representative",
-    b: 3000,
+    b: 30000,
     description:
       "Resolves to the candidate officially declared as the elected Day Scholar Representative by the Election Commission, BITS Pilani. If NOTA receives the plurality, resolves to 'None of the Above'.",
     resolutionSource:
@@ -94,7 +94,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-ashok-2026",
     question: "Who will win the Ashok Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Ashok Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -105,7 +105,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-bhagirath-2026",
     question: "Who will win the Bhagirath Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Bhagirath Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -116,7 +116,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-budh-2026",
     question: "Who will win the Budh Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Budh Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -127,7 +127,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-cvr-2026",
     question: "Who will win the CVR Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for CVR Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -138,7 +138,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-gandhi-2026",
     question: "Who will win the Gandhi Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Gandhi Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -149,7 +149,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-krishna-2026",
     question: "Who will win the Krishna Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Krishna Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -160,7 +160,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-malviya-2026",
     question: "Who will win the Malviya Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Malviya Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -171,7 +171,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-meera-2026",
     question: "Who will win the Meera Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Meera Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -182,7 +182,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-ram-2026",
     question: "Who will win the Ram Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Ram Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -193,7 +193,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-rana-pratap-2026",
     question: "Who will win the Rana Pratap Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Rana Pratap Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -204,7 +204,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-shankar-2026",
     question: "Who will win the Shankar Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Shankar Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -215,7 +215,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-vishwakarma-2026",
     question: "Who will win the Vishwakarma Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Vishwakarma Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -226,7 +226,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hrep-vyas-2026",
     question: "Who will win the Vyas Bhawan Hostel Representative (H-Rep) election?",
     category: "Hostel Representative",
-    b: 3000,
+    b: 30000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Representative for Vyas Bhawan by the Election Commission, BITS Pilani.",
     resolutionSource:
@@ -245,7 +245,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-vkb-2026",
     question: "Who will win the VKB Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for VKB Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -256,7 +256,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-cvr-2026",
     question: "Who will win the CVR Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for CVR Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -267,7 +267,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-rpa-2026",
     question: "Who will win the RPA Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for RPA Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -283,7 +283,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-kg-2026",
     question: "Who will win the KG Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for KG Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -294,7 +294,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-sv-2026",
     question: "Who will win the SV Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for SV Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -305,7 +305,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-rb-2026",
     question: "Who will win the RB Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 3000,
+    b: 30000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for RB Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -322,7 +322,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-mal-2026",
     question: "Who will win the MAL Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for MAL Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -333,7 +333,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-sr-2026",
     question: "Who will win the SR Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for SR Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -344,7 +344,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "mrep-meera-2026",
     question: "Who will win the Meera Mess Representative (M-Rep) election?",
     category: "Mess Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Mess Representative for Meera Mess by the SSMS Election Commission (SSMS EC), BITS Pilani.",
     resolutionSource:
@@ -355,7 +355,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-ashok-2026",
     question: "Who will win the Ashok Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Ashok Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -366,7 +366,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-bhagirath-2026",
     question: "Who will win the Bhagirath Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Bhagirath Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -377,7 +377,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-budh-2026",
     question: "Who will win the Budh Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Budh Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -388,7 +388,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-cvr-2026",
     question: "Who will win the CVR Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for CVR Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -399,7 +399,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-gandhi-2026",
     question: "Who will win the Gandhi Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Gandhi Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -410,7 +410,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-krishna-2026",
     question: "Who will win the Krishna Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Krishna Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -421,7 +421,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-meera-2026",
     question: "Who will win the Meera Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Meera Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -432,7 +432,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-ram-2026",
     question: "Who will win the Ram Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Ram Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -443,7 +443,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-rana-pratap-2026",
     question: "Who will win the Rana Pratap Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Rana Pratap Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -454,7 +454,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-shankar-2026",
     question: "Who will win the Shankar Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Shankar Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -470,7 +470,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-vishwakarma-2026",
     question: "Who will win the Vishwakarma Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2000,
+    b: 20000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Vishwakarma Bhawan by the SFC, BITS Pilani.",
     resolutionSource:
@@ -481,7 +481,7 @@ export const MARKETS_TO_SEED: MarketSeed[] = [
     slug: "hsr-vyas-2026",
     question: "Who will win the Vyas Bhawan Hostel Sports Representative (HSR) election?",
     category: "Hostel Sports Representative",
-    b: 2500,
+    b: 25000,
     description:
       "Resolves to the candidate officially declared as the elected Hostel Sports Representative for Vyas Bhawan by the SFC, BITS Pilani.",
     resolutionSource:

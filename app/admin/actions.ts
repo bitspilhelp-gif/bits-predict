@@ -59,7 +59,7 @@ export async function createMarket(
   const description = String(formData.get("description") ?? "").trim();
   const category = String(formData.get("category") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
-  const b = Number(formData.get("b") ?? 3000);
+  const b = Number(formData.get("b") ?? 30000);
   const closesAt = String(formData.get("closes_at") ?? "");
   const outcomeLabels = formData
     .getAll("outcome_label")
@@ -181,6 +181,35 @@ export async function resolveMarket(
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin");
+  return { ok: true };
+}
+
+// No SECURITY DEFINER RPC for this one either (same reason as createMarket:
+// `announcements` has no insert/update policy by design), so it follows the
+// same shape — re-check is_admin here, then write with the service-role
+// client.
+export async function updateAnnouncement(
+  _prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const check = await requireAdmin();
+  if ("error" in check) return check.error;
+
+  const body = String(formData.get("body") ?? "").trim();
+  if (body.length > 2000) return { ok: false, error: "Keep it under 2000 characters." };
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("announcements")
+    .update({ body, updated_at: new Date().toISOString(), updated_by: check.userId })
+    .eq("id", 1);
+
+  if (error) return { ok: false, error: error.message };
+
+  await admin.from("admin_log").insert({ actor: check.userId, action: "update_announcement", detail: { body } });
+
+  revalidatePath("/admin");
+  revalidatePath("/announcements");
   return { ok: true };
 }
 

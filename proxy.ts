@@ -1,10 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Refreshes the Supabase session cookie on every request. Without this,
+// Everything is gated behind sign-in except these — kept public so anyone
+// can read the ruleset and how markets work before deciding to sign in.
+const PUBLIC_PATHS = ["/rules", "/learn"];
+
+function isPublicPath(pathname: string) {
+  return (
+    PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    pathname.startsWith("/auth")
+  );
+}
+
+// Refreshes the Supabase session cookie on every request (without this,
 // server components see a stale/expired session after the access token
-// rotates. This is the only job of this middleware — it does not gate
-// routes; that's what RLS + is_campus_user() are for.
+// rotates) and redirects signed-out visitors away from every route except
+// PUBLIC_PATHS — real authorization is still RLS + is_campus_user(), this
+// is purely a "don't show them anything" UX gate.
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -29,7 +41,21 @@ export async function proxy(request: NextRequest) {
 
   // Do not add logic between createServerClient and getUser() — this call
   // is what actually refreshes the token; anything before it can race.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+
+  // "/" is the sign-in landing itself (app/page.tsx renders SignInGate when
+  // signed out) — redirecting it to "/" would loop, so it's implicitly
+  // allowed through here rather than listed in PUBLIC_PATHS.
+  if (!user && pathname !== "/" && !isPublicPath(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   return supabaseResponse;
 }

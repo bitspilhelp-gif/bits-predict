@@ -54,7 +54,7 @@ const PALETTE = CANDIDATE_COLORS;
 
 type TimeRange = "1H" | "6H" | "24H" | "ALL";
 
-export default function PriceChart({ marketId, outcomes, b = 3000, opensAt, onScrub }: Props) {
+export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onScrub }: Props) {
   // SWR caches/dedupes across mounts (revisiting the market page no longer
   // re-fetches and re-replays trade history from scratch) and polls so new
   // trades show up on the chart without a full remount.
@@ -343,7 +343,7 @@ export default function PriceChart({ marketId, outcomes, b = 3000, opensAt, onSc
               return (
                 <Line
                   key={o.id}
-                  type="monotone"
+                  type="linear"
                   dataKey={o.id}
                   name={o.label}
                   stroke={color}

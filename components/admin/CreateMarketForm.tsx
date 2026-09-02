@@ -24,7 +24,7 @@ export default function CreateMarketForm() {
       <Field label="Category (optional)" name="category" placeholder="elections" />
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Liquidity (b)" name="b" type="number" defaultValue="3000" />
+        <Field label="Liquidity (b)" name="b" type="number" defaultValue="30000" />
         <Field label="Closes at" name="closes_at" type="datetime-local" required />
       </div>
 

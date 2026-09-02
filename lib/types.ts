@@ -37,6 +37,13 @@ export type Market = {
   created_at: string;
 };
 
+export type Announcement = {
+  id: number;
+  body: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
 export type Trade = {
   id: number;
   user_id: string;

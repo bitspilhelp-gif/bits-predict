@@ -82,6 +82,16 @@ const RULES: { title: string; accent: keyof typeof ACCENTS; body: ReactNode }[] 
       </>
     ),
   },
+  {
+    title: "Prizes",
+    accent: "violet",
+    body: (
+      <>
+        The top 4 traders on the <strong className="text-foreground">Leaderboard</strong> when
+        the election period ends each win a can of Diet Coke.
+      </>
+    ),
+  },
 ];
 
 function StatTile({ label, accent }: { label: string; accent: keyof typeof ACCENTS }) {

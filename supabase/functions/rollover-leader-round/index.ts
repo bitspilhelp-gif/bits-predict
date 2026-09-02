@@ -42,7 +42,31 @@ type TradeRow = { outcome_id: string; shares: number; created_at: string };
 
 type SupabaseClient = ReturnType<typeof createClient>;
 
-/** Time-weighted average price over the last TWAP_SECONDS before `closesAtIso`, per outcome ord. Returns the winning ord. */
+/**
+ * Time-weighted average price over the last TWAP_SECONDS before
+ * `closesAtIso`, per outcome ord. Returns the winning ord.
+ *
+ * Two-stage rollback from *current* outcomes.q, never from genesis:
+ *
+ * 1. Undo every trade with created_at > windowEnd, to correct for
+ *    whatever gap exists between the round actually closing and this
+ *    function getting around to processing it (Cron runs on a schedule,
+ *    so there's always some delay, and a busy market can trade in that
+ *    gap) — without this stage, "current q" silently drifts from "q at
+ *    windowEnd" and corrupts everything downstream.
+ * 2. Undo trades within (windowStart, windowEnd] to reach q at
+ *    windowStart, then walk them back forward accumulating price *
+ *    duration — same as before.
+ *
+ * Deliberately NOT a full replay from genesis (q=0, summing every trade
+ * ever): this project has at least one market whose outcomes.q was
+ * rescaled directly in the database without matching trade rows (see
+ * 0011_scale_liquidity_10x.sql) — summing raw trades from the beginning
+ * silently ignores that jump and produces wildly wrong q for any market
+ * that's ever had an out-of-band adjustment. Rolling back from *current*
+ * state a bounded distance (never further than "since windowEnd") avoids
+ * ever crossing that kind of discontinuity.
+ */
 async function computeTwapLeaderOrd(
   supabase: SupabaseClient,
   parent: MarketRow,
@@ -60,7 +84,24 @@ async function computeTwapLeaderOrd(
     throw new Error(outErr?.message ?? "parent market has no outcomes");
   }
   const outs = outcomes as OutcomeRow[];
+  const idxByOutcome = new Map(outs.map((o, i) => [o.id, i]));
 
+  // Stage 1: current q -> q at windowEnd.
+  const { data: postCloseTrades, error: postErr } = await supabase
+    .from("trades")
+    .select("outcome_id, shares, created_at")
+    .eq("market_id", parent.id)
+    .gt("created_at", windowEnd.toISOString())
+    .order("created_at", { ascending: true });
+  if (postErr) throw new Error(postErr.message);
+
+  const qAtWindowEnd = outs.map((o) => Number(o.q));
+  for (const t of (postCloseTrades as TradeRow[] | null) ?? []) {
+    const i = idxByOutcome.get(t.outcome_id);
+    if (i !== undefined) qAtWindowEnd[i] -= Number(t.shares);
+  }
+
+  // Stage 2: q at windowEnd -> q at windowStart, then replay forward.
   const { data: trades, error: tradeErr } = await supabase
     .from("trades")
     .select("outcome_id, shares, created_at")
@@ -71,12 +112,7 @@ async function computeTwapLeaderOrd(
   if (tradeErr) throw new Error(tradeErr.message);
   const trs = (trades as TradeRow[] | null) ?? [];
 
-  const idxByOutcome = new Map(outs.map((o, i) => [o.id, i]));
-
-  // Roll q back to its value at windowStart by undoing every in-window
-  // trade — cheaper than replaying the parent market's full trade history,
-  // and exact (not sampled).
-  const q = outs.map((o) => Number(o.q));
+  const q = qAtWindowEnd.slice();
   for (const t of trs) {
     const i = idxByOutcome.get(t.outcome_id);
     if (i !== undefined) q[i] -= Number(t.shares);

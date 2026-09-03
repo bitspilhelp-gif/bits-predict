@@ -25,6 +25,25 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
+// Best-effort nudge so this action's effect (a new market, a status
+// change, a resolution) shows up on the site immediately instead of
+// waiting on Supabase Cron or the next unrelated trade elsewhere to
+// trigger a refresh — the trade-triggered fallback in
+// 0018_restore_snapshot_publish_trigger.sql only fires on `trades`
+// inserts, so an admin action with zero trades attached (every market
+// creation, every status change) would otherwise sit invisible until
+// something else happens to fire it. A failure here doesn't fail the
+// admin action itself; Cron/the trigger are still a backstop.
+async function triggerSnapshotRefresh() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return;
+  try {
+    await fetch(`${url}/functions/v1/publish-snapshot`, { method: "POST" });
+  } catch {
+    // best-effort only
+  }
+}
+
 async function requireAdmin(): Promise<{ userId: string } | { error: ActionResult }> {
   const supabase = await createClient();
   const {
@@ -109,6 +128,7 @@ export async function createMarket(
     detail: { question, resolution_source: resolutionSource, b, outcomes: outcomeLabels },
   });
 
+  await triggerSnapshotRefresh();
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -140,6 +160,7 @@ export async function openMarket(
   }
 
   await admin.from("admin_log").insert({ actor: check.userId, action: "open", market_id: marketId });
+  await triggerSnapshotRefresh();
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -156,6 +177,7 @@ export async function closeMarket(
   const { error } = await supabase.rpc("close_market", { p_market_id: marketId });
   if (error) return { ok: false, error: error.message };
 
+  await triggerSnapshotRefresh();
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -180,6 +202,7 @@ export async function resolveMarket(
   });
   if (error) return { ok: false, error: error.message };
 
+  await triggerSnapshotRefresh();
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -228,6 +251,7 @@ export async function voidMarket(
   const { error } = await supabase.rpc("void_market", { p_market_id: marketId, p_note: note });
   if (error) return { ok: false, error: error.message };
 
+  await triggerSnapshotRefresh();
   revalidatePath("/admin");
   return { ok: true };
 }

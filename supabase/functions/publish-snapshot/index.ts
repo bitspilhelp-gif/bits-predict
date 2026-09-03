@@ -28,7 +28,7 @@ type MarketRow = {
   b: number;
 };
 type OutcomeRow = { id: string; market_id: string; label: string; ord: number; q: number };
-type TradeRow = { market_id: string; cost: number; created_at: string };
+type VolumeRow = { market_id: string; volume: number };
 type ProfileRow = { id: string; display_name: string; balance: number };
 type PositionRow = { user_id: string; outcome_id: string; shares: number };
 
@@ -62,21 +62,21 @@ Deno.serve(async (req) => {
   const marketIds = (markets as MarketRow[] | null ?? []).map((m) => m.id);
   const guard = marketIds.length ? marketIds : ["00000000-0000-0000-0000-000000000000"];
 
-  const [{ data: outcomes }, { data: recentTrades }, { data: profiles }, { data: positions }] =
+  // market_volume_24h() aggregates in Postgres (one row per market) rather
+  // than fetching every trade — see 0014_market_volume_24h.sql for why
+  // (PostgREST's 1000-row response cap silently truncated the raw fetch on
+  // a busy day, understating volume for every market sharing the query).
+  const [{ data: outcomes }, { data: volumeRows }, { data: profiles }, { data: positions }] =
     await Promise.all([
       supabase.from("outcomes").select("id, market_id, label, ord, q").in("market_id", guard),
-      supabase
-        .from("trades")
-        .select("market_id, cost, created_at")
-        .in("market_id", guard)
-        .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+      supabase.rpc("market_volume_24h"),
       supabase.from("profiles").select("id, display_name, balance, is_admin"),
       supabase.from("positions").select("user_id, outcome_id, shares"),
     ]);
 
   const volumeByMarket = new Map<string, number>();
-  for (const t of (recentTrades as TradeRow[] | null) ?? []) {
-    volumeByMarket.set(t.market_id, (volumeByMarket.get(t.market_id) ?? 0) + Math.abs(Number(t.cost)));
+  for (const v of (volumeRows as VolumeRow[] | null) ?? []) {
+    volumeByMarket.set(v.market_id, Number(v.volume));
   }
 
   const outcomesByMarket = new Map<string, OutcomeRow[]>();

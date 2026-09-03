@@ -9,48 +9,9 @@ import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
 
-type DashboardTab = "all" | "su" | "hrep" | "drep" | "mrep" | "hsr";
+type CategoryId = "su" | "hrep" | "drep" | "mrep" | "hsr";
 
-const TABS: { id: DashboardTab; label: string; short: string; description: string }[] = [
-  {
-    id: "all",
-    label: "All Markets",
-    short: "All",
-    description: "All active campus election prediction markets.",
-  },
-  {
-    id: "su",
-    label: "SU Elections",
-    short: "SU",
-    description: "Students' Union Executive races: President & General Secretary.",
-  },
-  {
-    id: "hrep",
-    label: "Hostel Reps (H-Rep)",
-    short: "H-Rep",
-    description: "Hostel Representative elections across all 13 campus Bhawans.",
-  },
-  {
-    id: "drep",
-    label: "Day Scholar (D-Rep)",
-    short: "D-Rep",
-    description: "Day Scholar Representative election for non-hostelites.",
-  },
-  {
-    id: "mrep",
-    label: "Mess Reps (M-Rep)",
-    short: "M-Rep",
-    description: "Mess Representative elections for campus dining halls.",
-  },
-  {
-    id: "hsr",
-    label: "Hostel Sports (HSR)",
-    short: "HSR",
-    description: "Hostel Sports Representative races across Bhawans.",
-  },
-];
-
-function getMarketCategory(m: SnapshotMarket): DashboardTab | "other" {
+function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
   const cat = (m.category ?? "").toLowerCase();
   const slug = (m.slug ?? "").toLowerCase();
   const q = (m.question ?? "").toLowerCase();
@@ -66,6 +27,21 @@ function getMarketCategory(m: SnapshotMarket): DashboardTab | "other" {
     q.includes("students union")
   ) {
     return "su";
+  }
+
+  // Checked before H-Rep: "Hostel Sports Representative" contains the
+  // substring "hostel" too, so the loose H-Rep check below would catch
+  // every HSR market first if these were in the other order — every HSR
+  // market silently counted as H-Rep instead (confirmed live: this was
+  // exactly the bug — H-Rep showing 25 instead of 13, HSR showing 0).
+  if (
+    cat.includes("sports") ||
+    cat.includes("hsr") ||
+    slug.startsWith("hsr-") ||
+    q.includes("sports representative") ||
+    q.includes("hsr")
+  ) {
+    return "hsr";
   }
 
   if (
@@ -101,24 +77,158 @@ function getMarketCategory(m: SnapshotMarket): DashboardTab | "other" {
     return "mrep";
   }
 
-  if (
-    cat.includes("sports") ||
-    cat.includes("hsr") ||
-    slug.startsWith("hsr-") ||
-    q.includes("sports representative") ||
-    q.includes("hsr")
-  ) {
-    return "hsr";
+  return "other";
+}
+
+// Same Bhawan/Mess taxonomy the old per-tab filter used — reused here to
+// group each section's markets by hostel/mess instead of filtering them.
+const HOSTEL_NAMES = [
+  "Ashok", "Bhagirath", "Budh", "CVR", "Gandhi", "Krishna", "Malviya",
+  "Meera", "Ram", "Rana Pratap", "Shankar", "Vishwakarma", "Vyas",
+];
+const MESS_NAMES = ["VKB", "CVR", "RPA", "KG", "SV", "RB", "MAL", "SR", "Meera"];
+
+function extractGroupName(question: string, names: string[]): string {
+  const q = question.toLowerCase();
+  for (const name of names) {
+    if (q.includes(name.toLowerCase())) return name;
+  }
+  return "Other";
+}
+
+// Sections render below the SU hero + Live Markets, in this order. SU is
+// deliberately excluded — it's already fully covered above. D-Rep has no
+// groupNames since it's a single market with nothing to demarcate.
+const CATEGORY_SECTIONS: {
+  id: "hrep" | "hsr" | "mrep" | "drep";
+  label: string;
+  groupUnit?: "Bhawan" | "Mess";
+  groupNames?: string[];
+  emptyTitle: string;
+  emptyBody: string;
+}[] = [
+  {
+    id: "hrep",
+    label: "Hostel Representatives (H-Rep)",
+    groupUnit: "Bhawan",
+    groupNames: HOSTEL_NAMES,
+    emptyTitle: "Hostel Representative (H-Rep) Markets",
+    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
+  },
+  {
+    id: "hsr",
+    label: "Hostel Sports Representatives (HSR)",
+    groupUnit: "Bhawan",
+    groupNames: HOSTEL_NAMES,
+    emptyTitle: "Hostel Sports Representative (HSR) Markets",
+    emptyBody: "Sports Representative election markets will open once candidate lists are announced.",
+  },
+  {
+    id: "mrep",
+    label: "Mess Representatives (M-Rep)",
+    groupUnit: "Mess",
+    groupNames: MESS_NAMES,
+    emptyTitle: "Mess Representative (M-Rep) Markets",
+    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
+  },
+  {
+    id: "drep",
+    label: "Day Scholar Representative (D-Rep)",
+    emptyTitle: "Day Scholar Representative (D-Rep) Markets",
+    emptyBody: "This market will appear here once officially declared by the Election Commission.",
+  },
+];
+
+// Groups (Bhawans/Messes) beyond this many are collapsed behind "Show all"
+// by default — most sections have ~9-13 groups of usually one market
+// each, and rendering all of them up front on every load is the "loads
+// everything at once" this replaces.
+const DEFAULT_VISIBLE_GROUPS = 6;
+
+function CategorySection({
+  def,
+  marketsInSection,
+  expanded,
+  onToggleExpand,
+  searching,
+}: {
+  def: (typeof CATEGORY_SECTIONS)[number];
+  marketsInSection: SnapshotMarket[];
+  expanded: boolean;
+  onToggleExpand: () => void;
+  searching: boolean;
+}) {
+  if (marketsInSection.length === 0) {
+    // While actively searching, an empty section just means no matches
+    // there — showing every category's "nothing here yet" placeholder at
+    // once would be noise, not signal.
+    if (searching) return null;
+    return (
+      <section className="space-y-2">
+        <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">{def.label}</h2>
+        <div className="border-2 border-dashed border-white/30 p-6 text-center">
+          <h3 className="font-mono text-sm font-bold uppercase text-foreground">{def.emptyTitle}</h3>
+          <p className="mt-1 font-mono text-xs text-steel">{def.emptyBody}</p>
+        </div>
+      </section>
+    );
   }
 
-  return "other";
+  const groups: [string, SnapshotMarket[]][] = def.groupNames
+    ? Object.entries(
+        marketsInSection.reduce<Record<string, SnapshotMarket[]>>((acc, m) => {
+          const g = extractGroupName(m.question, def.groupNames!);
+          (acc[g] ??= []).push(m);
+          return acc;
+        }, {})
+      ).sort((a, b) => a[0].localeCompare(b[0]))
+    : [["", marketsInSection]];
+
+  const showAll = expanded || searching || groups.length <= DEFAULT_VISIBLE_GROUPS;
+  const visibleGroups = showAll ? groups : groups.slice(0, DEFAULT_VISIBLE_GROUPS);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">{def.label}</h2>
+        <span className="font-mono text-[11px] text-steel">
+          {marketsInSection.length} market{marketsInSection.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      <div className="space-y-4">
+        {visibleGroups.map(([groupName, groupMarkets]) => (
+          <div key={groupName || def.id}>
+            {groupName && (
+              <h3 className="mb-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan">
+                {groupName} {def.groupUnit}
+              </h3>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {groupMarkets.map((m) => (
+                <MarketCard key={m.id} market={m} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {!showAll && (
+        <button
+          onClick={onToggleExpand}
+          className="w-full border-2 border-white/20 py-2 font-mono text-xs font-bold uppercase text-steel transition-colors hover:border-white hover:text-foreground"
+        >
+          Show all {groups.length} {def.groupUnit ? `${def.groupUnit}s` : ""} →
+        </button>
+      )}
+    </section>
+  );
 }
 
 export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snapshot }) {
   const { snapshot, error, isLoading } = useSnapshot(initialSnapshot);
-  const [activeTab, setActiveTab] = useState<DashboardTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedBhawan, setSelectedBhawan] = useState<string>("all");
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
 
   const markets = useMemo(() => snapshot?.markets ?? [], [snapshot]);
 
@@ -126,61 +236,31 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   const gensecMarket = markets.find((m) => m.slug === "su-gensec-2026");
   const hasLiveTrack = prezMarket?.status === "open" || gensecMarket?.status === "open";
 
-  // Tab count calculations
-  const counts = useMemo(() => {
-    const map: Record<DashboardTab, number> = {
-      all: 0,
-      su: 0,
-      hrep: 0,
-      drep: 0,
-      mrep: 0,
-      hsr: 0,
-    };
+  const openMarkets = useMemo(() => markets.filter((m) => m.status === "open"), [markets]);
 
-    for (const m of markets) {
-      if (m.status !== "open") continue;
-      map.all++;
-      const tab = getMarketCategory(m);
-      if (tab !== "other") {
-        map[tab]++;
-      }
+  const searching = searchQuery.trim().length > 0;
+  const searchFilteredMarkets = useMemo(() => {
+    if (!searching) return openMarkets;
+    const q = searchQuery.toLowerCase();
+    return openMarkets.filter((m) => {
+      const matchesQuestion = m.question.toLowerCase().includes(q);
+      const matchesOutcomes = m.outcomes.some((o) => o.label.toLowerCase().includes(q));
+      const matchesCategory = m.category?.toLowerCase().includes(q);
+      return matchesQuestion || matchesOutcomes || matchesCategory;
+    });
+  }, [openMarkets, searching, searchQuery]);
+
+  const marketsBySection = useMemo(() => {
+    const map: Record<string, SnapshotMarket[]> = { hrep: [], hsr: [], mrep: [], drep: [] };
+    for (const m of searchFilteredMarkets) {
+      const cat = getMarketCategory(m);
+      if (cat in map) map[cat].push(m);
+    }
+    for (const key of Object.keys(map)) {
+      map[key].sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
     }
     return map;
-  }, [markets]);
-
-  // Filtered markets based on active tab, search, and bhawan — sorted by
-  // 24h volume (most-traded first) so the grid reads as "what's hot",
-  // rather than whatever order they were created in.
-  const filteredOpenMarkets = useMemo(() => {
-    return markets
-      .filter((m) => {
-        if (m.status !== "open") return false;
-
-        // 1. Tab filter
-        if (activeTab !== "all") {
-          const tab = getMarketCategory(m);
-          if (tab !== activeTab) return false;
-
-          // Sub-filter for Bhawans under H-Rep
-          if (activeTab === "hrep" && selectedBhawan !== "all") {
-            const matchBhawan = m.question.toLowerCase().includes(selectedBhawan.toLowerCase());
-            if (!matchBhawan) return false;
-          }
-        }
-
-        // 2. Search query filter
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchesQuestion = m.question.toLowerCase().includes(q);
-          const matchesOutcomes = m.outcomes.some((o) => o.label.toLowerCase().includes(q));
-          const matchesCategory = m.category?.toLowerCase().includes(q);
-          if (!matchesQuestion && !matchesOutcomes && !matchesCategory) return false;
-        }
-
-        return true;
-      })
-      .sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
-  }, [markets, activeTab, selectedBhawan, searchQuery]);
+  }, [searchFilteredMarkets]);
 
   const settledMarkets = useMemo(() => {
     return markets.filter((m) => m.status !== "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
@@ -189,6 +269,17 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   const total24hVolume = useMemo(() => {
     return markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0);
   }, [markets]);
+
+  const noSearchResults = searching && searchFilteredMarkets.length === 0;
+
+  const toggleSection = (id: string) => {
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // SWR's `isLoading` is true on every fresh mount by default (it always
   // schedules a revalidation), independent of whether `fallbackData` is
@@ -228,7 +319,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
         </div>
         <div className="flex items-center gap-3 font-mono text-xs text-steel">
           <span>
-            <strong className="font-bold text-acid">{counts.all}</strong> ACTIVE MARKETS
+            <strong className="font-bold text-acid">{openMarkets.length}</strong> ACTIVE MARKETS
           </span>
           <span className="text-white/20">·</span>
           <span>
@@ -241,8 +332,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       <FeaturedHero markets={markets} />
 
       {/* Live Markets — 5-minute "who's leading" rounds on the two headline
-          races, always visible regardless of which category tab is active
-          below (same reasoning as the hero spotlight above it). */}
+          races, always visible above the category sections below. */}
       {hasLiveTrack && (
         <section className="space-y-4 border-b-2 border-white/20 pb-6">
           <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
@@ -253,45 +343,15 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
         </section>
       )}
 
-      {/* Category Navigation */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">
-        {TABS.map((tab) => {
-          const count = counts[tab.id];
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setSelectedBhawan("all");
-              }}
-              className={`flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
-                isActive
-                  ? "border-acid bg-acid text-black"
-                  : "border-white/30 text-steel hover:border-white hover:text-foreground"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
-                  isActive ? "bg-black/20 text-black" : "bg-white/10 text-steel"
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search Filter Toolbar */}
-      <div className="flex items-center gap-3">
+      {/* Search — its own header, separate from the section headers below */}
+      <div className="flex items-center gap-3 border-2 border-white/20 px-4 py-3">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">Browse</span>
         <div className="relative max-w-xs flex-1">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="SEARCH CANDIDATE OR BHAWAN…"
+            placeholder="SEARCH CANDIDATE, HOSTEL, OR MESS…"
             className="w-full border-2 border-white/30 bg-black py-1.5 pl-3 pr-8 font-mono text-xs uppercase text-foreground placeholder-steel focus:border-acid focus:outline-none"
           />
           {searchQuery && (
@@ -305,81 +365,30 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
         </div>
       </div>
 
-      {/* Bhawan Filter for H-Rep */}
-      {activeTab === "hrep" && (
-        <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
-          <span className="pr-1 text-steel">FILTER:</span>
-          {[
-            "all",
-            "Ashok",
-            "Bhagirath",
-            "Budh",
-            "CVR",
-            "Gandhi",
-            "Krishna",
-            "Malviya",
-            "Meera",
-            "Ram",
-            "Rana Pratap",
-            "Shankar",
-            "Vishwakarma",
-            "Vyas",
-          ].map((b) => (
-            <button
-              key={b}
-              onClick={() => setSelectedBhawan(b)}
-              className={`border px-2 py-0.5 uppercase transition-colors ${
-                selectedBhawan === b
-                  ? "border-cyan bg-cyan font-bold text-black"
-                  : "border-white/20 text-steel hover:border-white/50 hover:text-foreground"
-              }`}
-            >
-              {b === "all" ? "All Bhawans" : b}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Markets Grid */}
-      {filteredOpenMarkets.length > 0 ? (
-        <section className="grid gap-3 sm:grid-cols-2">
-          {filteredOpenMarkets.map((m) => (
-            <MarketCard key={m.id} market={m} />
-          ))}
-        </section>
-      ) : (
-        /* Empty State */
+      {/* Category Sections */}
+      {noSearchResults ? (
         <div className="border-2 border-dashed border-white/30 p-8 text-center">
-          {activeTab === "mrep" ? (
-            <div className="space-y-1">
-              <h3 className="font-mono text-sm font-bold uppercase text-foreground">
-                Mess Representative (M-Rep) Markets
-              </h3>
-              <p className="font-mono text-xs text-steel">
-                Nominations will appear here once officially declared by the Election Commission.
-              </p>
-            </div>
-          ) : activeTab === "hsr" ? (
-            <div className="space-y-1">
-              <h3 className="font-mono text-sm font-bold uppercase text-foreground">
-                Hostel Sports Representative (HSR) Markets
-              </h3>
-              <p className="font-mono text-xs text-steel">
-                Sports Representative election markets will open once candidate lists are announced.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              <h3 className="font-mono text-sm font-bold uppercase text-foreground">No markets found</h3>
-              <p className="font-mono text-xs text-steel">Try changing your search query or category filter.</p>
-            </div>
-          )}
+          <h3 className="font-mono text-sm font-bold uppercase text-foreground">No markets found</h3>
+          <p className="font-mono text-xs text-steel">Try a different search term.</p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {CATEGORY_SECTIONS.map((def) => (
+            <CategorySection
+              key={def.id}
+              def={def}
+              marketsInSection={marketsBySection[def.id]}
+              expanded={expandedSections.has(def.id)}
+              onToggleExpand={() => toggleSection(def.id)}
+              searching={searching}
+            />
+          ))}
         </div>
       )}
 
       {/* Settled / Resolved Markets Section */}
-      {settledMarkets.length > 0 && activeTab === "all" && (
-        <section className="pt-4">
+      {settledMarkets.length > 0 && !searching && (
+        <section className="border-t-2 border-white/20 pt-6">
           <h2 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-steel">
             Closed &amp; Resolved
           </h2>

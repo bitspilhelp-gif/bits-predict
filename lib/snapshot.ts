@@ -23,24 +23,21 @@ export async function getSnapshotFromDb(): Promise<Snapshot> {
   const marketIds = (markets ?? []).map((m) => m.id);
   const emptyGuard = ["00000000-0000-0000-0000-000000000000"];
 
-  const [{ data: outcomes }, { data: recentTrades }] = await Promise.all([
+  // market_volume_24h() aggregates in Postgres (one row per market) rather
+  // than fetching every trade client-side — see 0014_market_volume_24h.sql
+  // for why (PostgREST's 1000-row response cap silently truncated this on
+  // a busy day, understating volume for every market sharing the query).
+  const [{ data: outcomes }, { data: volumeRows }] = await Promise.all([
     supabase
       .from("outcomes")
       .select("id, market_id, label, ord, q")
       .in("market_id", marketIds.length ? marketIds : emptyGuard),
-    supabase
-      .from("trades")
-      .select("market_id, cost, created_at")
-      .in("market_id", marketIds.length ? marketIds : emptyGuard)
-      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+    supabase.rpc("market_volume_24h"),
   ]);
 
   const volumeByMarket = new Map<string, number>();
-  for (const t of recentTrades ?? []) {
-    volumeByMarket.set(
-      t.market_id,
-      (volumeByMarket.get(t.market_id) ?? 0) + Math.abs(Number(t.cost))
-    );
+  for (const v of volumeRows ?? []) {
+    volumeByMarket.set(v.market_id, Number(v.volume));
   }
 
   const outcomesByMarket = new Map<string, NonNullable<typeof outcomes>>();

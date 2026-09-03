@@ -1,13 +1,30 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import useSWR from "swr";
 import { useSnapshot } from "@/lib/useSnapshot";
+import { createClient } from "@/lib/supabase/client";
 import MarketCard from "@/components/MarketCard";
 import FeaturedHero from "@/components/FeaturedHero";
-import LiveRoundSection from "@/components/LiveRoundSection";
+import LiveRoundCard from "@/components/LiveRoundCard";
 import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
+
+const supabase = createClient();
+
+// Live Round markets are deliberately excluded from the snapshot pipeline
+// (see lib/snapshot.ts) so they don't flood the homepage grid — but they
+// ARE real open markets, so the "active markets" stat should still count
+// them. Queried directly rather than through the snapshot for that reason.
+async function fetchLiveRoundCount(): Promise<number> {
+  const { count } = await supabase
+    .from("markets")
+    .select("*", { count: "exact", head: true })
+    .eq("category", "Live Round")
+    .eq("status", "open");
+  return count ?? 0;
+}
 
 type CategoryId = "su" | "hrep" | "drep" | "mrep" | "hsr";
 
@@ -221,11 +238,16 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     return map;
   }, [markets]);
 
-  const openMarketsCount = useMemo(() => markets.filter((m) => m.status === "open").length, [markets]);
+  const { data: liveRoundCount } = useSWR("live-round-count", fetchLiveRoundCount, { refreshInterval: 5000 });
+
+  const openMarketsCount = useMemo(
+    () => markets.filter((m) => m.status === "open").length + (liveRoundCount ?? 0),
+    [markets, liveRoundCount]
+  );
   const total24hVolume = useMemo(() => markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0), [markets]);
 
   const tabCounts = useMemo(() => {
-    const counts: Record<PageTab, number> = { su: 0, live: hasLiveTrack ? 2 : 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
+    const counts: Record<PageTab, number> = { su: 0, live: liveRoundCount ?? 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
     for (const m of markets) {
       if (m.status !== "open") continue;
       const cat = getMarketCategory(m);
@@ -234,7 +256,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       }
     }
     return counts;
-  }, [markets, hasLiveTrack]);
+  }, [markets, liveRoundCount]);
 
   // SWR's `isLoading` is true on every fresh mount by default (it always
   // schedules a revalidation), independent of whether `fallbackData` is
@@ -296,16 +318,31 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
+          const isLive = tab.id === "live";
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
                 isActive
-                  ? "border-acid bg-acid text-black"
+                  ? isLive
+                    ? "border-crimson bg-crimson text-black"
+                    : "border-acid bg-acid text-black"
+                  : isLive
+                  ? "border-crimson/60 text-crimson hover:border-crimson hover:text-crimson"
                   : "border-white/30 text-steel hover:border-white hover:text-foreground"
               }`}
             >
+              {isLive && (
+                <span className="relative flex h-1.5 w-1.5">
+                  <span
+                    className={`absolute inline-flex h-full w-full animate-ping opacity-75 ${
+                      isActive ? "bg-black" : "bg-crimson"
+                    }`}
+                  />
+                  <span className={`relative inline-flex h-1.5 w-1.5 ${isActive ? "bg-black" : "bg-crimson"}`} />
+                </span>
+              )}
               <span>{tab.label}</span>
               <span
                 className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
@@ -324,10 +361,21 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
       {activeTab === "live" &&
         (hasLiveTrack ? (
-          <div className="space-y-4">
-            {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
-            {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
-          </div>
+          <section className="space-y-4">
+            <div className="flex items-center gap-2 border-2 border-crimson bg-crimson/10 px-4 py-2.5">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping bg-crimson opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 bg-crimson" />
+              </span>
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-crimson">
+                Live — new round every 5 minutes
+              </span>
+            </div>
+            <div className="grid gap-3.5 md:grid-cols-2">
+              {prezMarket && <LiveRoundCard parentMarketId={prezMarket.id} roleTitle="SU President" />}
+              {gensecMarket && <LiveRoundCard parentMarketId={gensecMarket.id} roleTitle="SU General Secretary" />}
+            </div>
+          </section>
         ) : (
           <div className="border-2 border-dashed border-white/30 p-8 text-center">
             <h3 className="font-mono text-sm font-bold uppercase text-foreground">No live rounds right now</h3>

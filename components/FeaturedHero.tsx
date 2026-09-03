@@ -95,7 +95,7 @@ function SpotlightCard({
 
   return (
     <SpotlightBorder color="var(--violet)">
-      <div className="flex h-full flex-col justify-between border-2 border-white bg-black p-4.5 shadow-brutal">
+      <div className="flex h-full flex-col justify-between border-2 border-white bg-black p-4.5 shadow-brutal transition-transform hover:-translate-x-1 hover:-translate-y-1 hover:shadow-brutal-lg">
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="border border-violet bg-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-violet">

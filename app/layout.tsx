@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
 import TickerTape from "@/components/TickerTape";
 import { OnboardingUsernameModal } from "@/components/OnboardingUsernameModal";
 import { createClient } from "@/lib/supabase/server";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <OnboardingUsernameModal profile={profile} />
         </Suspense>
         <div className="flex-1">{children}</div>
+        <Footer />
       </body>
     </html>
   );

@@ -42,13 +42,10 @@ export default function SplashScreen() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-black transition-opacity ease-out"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black transition-opacity ease-out"
       style={{ opacity: fading ? 0 : 1, transitionDuration: `${FADE_DURATION_MS}ms` }}
     >
       <LogoDraw size={96} className="text-acid" />
-      <span className="font-mono text-sm uppercase tracking-[0.3em] text-foreground">
-        <b className="font-bold">BITS</b> <span className="font-medium">PREDICT</span>
-      </span>
     </div>
   );
 }

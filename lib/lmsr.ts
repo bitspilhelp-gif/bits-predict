@@ -80,6 +80,23 @@ export function sharesForPoints(
   return { shares, cost, avgPrice: shares > 0 ? cost / shares : priceBefore, priceBefore, priceAfter };
 }
 
+/** Preview for buying an exact number of shares (delta is positive). */
+export function previewBuy(q: number[], b: number, idx: number, shares: number): TradePreview {
+  const priceBefore = lmsrPrice(q, b, idx);
+  const delta = Math.abs(shares);
+  const cost = costOfDelta(q, b, idx, delta);
+  const q1 = q.slice();
+  q1[idx] += delta;
+  const priceAfter = lmsrPrice(q1, b, idx);
+  return {
+    shares: delta,
+    cost,
+    avgPrice: delta > 0 ? cost / delta : priceBefore,
+    priceBefore,
+    priceAfter,
+  };
+}
+
 /** Preview for selling an exact number of shares (delta is negative). */
 export function previewSell(q: number[], b: number, idx: number, shares: number): TradePreview {
   const priceBefore = lmsrPrice(q, b, idx);

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingLogo } from "@/components/Logo";
-import { sharesForPoints, previewSell, lmsrPrice, type TradePreview } from "@/lib/lmsr";
+import { sharesForPoints, previewBuy, previewSell, lmsrPrice, type TradePreview } from "@/lib/lmsr";
 import { formatPoints, formatPrice, formatShares } from "@/lib/format";
 import { signInWithGoogle } from "@/app/auth/actions";
 import { SignInButton } from "@/components/SignInButton";
@@ -109,10 +109,32 @@ export default function TradePanel({
   const held = holdings[outcomeId] ?? 0;
 
   const qKey = qVec.join(",");
+
+  // The server-refined quote below (refineOnBlur) is only ever as fresh as
+  // the moment it was fetched. It used to keep being shown/submitted even
+  // after the live price had since moved (someone else trading, or just
+  // the next snapshot poll tick) — that stale, frozen quote was the actual
+  // cause of "the price moved" trade rejections, not genuine last-second
+  // slippage. Invalidate it the instant the live q changes, so `preview`
+  // below falls back to the always-current local calculation instead of a
+  // number that silently stopped updating.
+  const [lastQKeyForRefine, setLastQKeyForRefine] = useState(qKey);
+  if (qKey !== lastQKeyForRefine) {
+    setLastQKeyForRefine(qKey);
+    setRefinedPreview(null);
+    setRefinedFor(null);
+  }
+
+  // Both modes now take an exact share count (buy used to take a points
+  // budget and solve for shares — see previewBuy's comment context: a
+  // price move between typing and submitting silently changed how many
+  // shares that budget bought, which is what actually broke buys, not
+  // slippage protection itself). Pegging both to shares means the
+  // quantity you asked for never moves; only its estimated cost does.
   const localPreview = useMemo<TradePreview | null>(() => {
     const n = Number(amount);
     if (!amount || Number.isNaN(n) || n <= 0 || idx < 0) return null;
-    return mode === "buy" ? sharesForPoints(qVec, b, idx, n) : previewSell(qVec, b, idx, n);
+    return mode === "buy" ? previewBuy(qVec, b, idx, n) : previewSell(qVec, b, idx, n);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amount, mode, idx, b, qKey]);
 
@@ -121,10 +143,9 @@ export default function TradePanel({
   async function refineOnBlur() {
     if (!localPreview || idx < 0 || localPreview.shares === 0) return;
     const forAmount = amount;
-    const sharesToQuote = mode === "buy" ? localPreview.shares : -Math.abs(localPreview.shares);
     const { data, error } = await supabase.rpc("quote_trade", {
       p_outcome_id: outcomeId,
-      p_shares: sharesToQuote,
+      p_shares: localPreview.shares,
     });
     if (!error && data) {
       setRefinedPreview({
@@ -143,7 +164,13 @@ export default function TradePanel({
     setSuccess(null);
 
     const shares = round6(mode === "buy" ? preview.shares : -Math.abs(preview.shares));
-    const p_max_cost = mode === "buy" ? Number(amount) * 1.02 : null;
+    // `preview` is always the freshest known quote now (see the
+    // lastQKeyForRefine reset above), so this only needs to absorb the
+    // network round-trip to execute_trade, not compensate for a preview
+    // that's been silently stale for a while — 5% is generous enough to
+    // not false-positive on that gap, while still catching a genuinely
+    // wild move (e.g. a burst of other trades landing in that window).
+    const p_max_cost = mode === "buy" ? preview.cost * 1.05 : null;
 
     const { data, error } = await supabase.rpc("execute_trade", {
       p_outcome_id: outcomeId,
@@ -228,15 +255,15 @@ export default function TradePanel({
     );
   }
 
-  const addAmount = (delta: number) => {
-    const curr = Number(amount) || 0;
-    setAmount(String(curr + delta));
-  };
+  // Max shares the current balance can afford at today's price — inverse
+  // of previewBuy (given a cost budget, how many shares does that buy),
+  // which sharesForPoints already solves for.
+  const maxBuyShares = balance !== null && idx >= 0 ? Math.floor(sharesForPoints(qVec, b, idx, balance).shares) : 0;
 
   const setMaxAmount = () => {
-    if (mode === "buy" && balance !== null) {
-      setAmount(String(Math.floor(balance)));
-    } else if (mode === "sell") {
+    if (mode === "buy") {
+      setAmount(String(maxBuyShares));
+    } else {
       setAmount(String(held));
     }
   };
@@ -316,22 +343,9 @@ export default function TradePanel({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between font-mono text-[11px] text-steel">
           <label htmlFor="amount-input" className="uppercase">
-            {mode === "buy" ? "Points to invest" : "Shares to sell"}
+            {mode === "buy" ? "Shares to buy" : "Shares to sell"}
           </label>
           <div className="flex items-center gap-1">
-            {mode === "buy" ? (
-              <>
-                <button type="button" onClick={() => addAmount(50)} className="px-1.5 py-0.5 text-steel hover:text-acid">
-                  +50
-                </button>
-                <button type="button" onClick={() => addAmount(100)} className="px-1.5 py-0.5 text-steel hover:text-acid">
-                  +100
-                </button>
-                <button type="button" onClick={() => addAmount(250)} className="px-1.5 py-0.5 text-steel hover:text-acid">
-                  +250
-                </button>
-              </>
-            ) : null}
             <button type="button" onClick={setMaxAmount} className="px-1.5 py-0.5 font-bold text-cyan hover:text-foreground">
               MAX
             </button>
@@ -350,7 +364,7 @@ export default function TradePanel({
             setSuccess(null);
           }}
           onBlur={refineOnBlur}
-          placeholder={mode === "buy" ? "0" : `max ${formatShares(held)}`}
+          placeholder={mode === "buy" ? `max ${formatShares(maxBuyShares)}` : `max ${formatShares(held)}`}
           className="w-full border-2 border-white/30 bg-black px-3 py-2 font-mono text-sm text-foreground placeholder-steel focus:border-acid focus:outline-none"
         />
       </div>
@@ -359,9 +373,9 @@ export default function TradePanel({
       {preview && (
         <dl className="mt-3 space-y-1 border-2 border-white/20 bg-white/5 p-2.5 font-mono text-xs">
           <div className="flex items-center justify-between">
-            <dt className="text-steel">{mode === "buy" ? "Est. Shares" : "Est. Return"}</dt>
+            <dt className="text-steel">{mode === "buy" ? "Est. Cost" : "Est. Return"}</dt>
             <dd className="font-bold tabular-nums text-foreground">
-              {mode === "buy" ? formatShares(preview.shares) : `${formatPoints(-preview.cost)} pts`}
+              {mode === "buy" ? `${formatPoints(preview.cost)} pts` : `${formatPoints(-preview.cost)} pts`}
             </dd>
           </div>
           <div className="flex items-center justify-between">
@@ -387,7 +401,13 @@ export default function TradePanel({
       <button
         type="button"
         onClick={submit}
-        disabled={busy || !preview || preview.shares === 0 || (mode === "sell" && Number(amount) > held)}
+        disabled={
+          busy ||
+          !preview ||
+          preview.shares === 0 ||
+          (mode === "sell" && Number(amount) > held) ||
+          (mode === "buy" && preview.cost > (balance ?? 0))
+        }
         className={`mt-3 w-full border-2 py-2.5 font-mono text-xs font-bold uppercase transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-40 ${
           mode === "buy" ? "border-acid bg-acid text-black shadow-brutal-acid" : "border-crimson bg-crimson text-black shadow-brutal"
         }`}

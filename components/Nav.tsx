@@ -70,7 +70,6 @@ export default function Nav({ profile }: { profile: Profile | null }) {
     { href: "/learn", label: "Learn" },
     ...(profile ? [{ href: "/portfolio", label: "Portfolio" }] : []),
     { href: "/leaderboard", label: "Leaderboard" },
-    { href: "/rules", label: "Rules" },
     { href: "/announcements", label: "Announcements" },
     ...(profile?.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
   ];

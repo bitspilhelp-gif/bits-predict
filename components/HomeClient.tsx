@@ -31,9 +31,7 @@ function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
 
   // Checked before H-Rep: "Hostel Sports Representative" contains the
   // substring "hostel" too, so the loose H-Rep check below would catch
-  // every HSR market first if these were in the other order — every HSR
-  // market silently counted as H-Rep instead (confirmed live: this was
-  // exactly the bug — H-Rep showing 25 instead of 13, HSR showing 0).
+  // every HSR market first if these were in the other order.
   if (
     cat.includes("sports") ||
     cat.includes("hsr") ||
@@ -80,155 +78,133 @@ function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
   return "other";
 }
 
-// Same Bhawan/Mess taxonomy the old per-tab filter used — reused here to
-// group each section's markets by hostel/mess instead of filtering them.
-const HOSTEL_NAMES = [
-  "Ashok", "Bhagirath", "Budh", "CVR", "Gandhi", "Krishna", "Malviya",
-  "Meera", "Ram", "Rana Pratap", "Shankar", "Vishwakarma", "Vyas",
-];
-const MESS_NAMES = ["VKB", "CVR", "RPA", "KG", "SV", "RB", "MAL", "SR", "Meera"];
+type PageTab = "su" | "live" | "mrep" | "hrep" | "hsr" | "drep";
 
-function extractGroupName(question: string, names: string[]): string {
-  const q = question.toLowerCase();
-  for (const name of names) {
-    if (q.includes(name.toLowerCase())) return name;
-  }
-  return "Other";
-}
-
-// Sections render below the SU hero + Live Markets, in this order. SU is
-// deliberately excluded — it's already fully covered above. D-Rep has no
-// groupNames since it's a single market with nothing to demarcate.
-const CATEGORY_SECTIONS: {
-  id: "hrep" | "hsr" | "mrep" | "drep";
-  label: string;
-  groupUnit?: "Bhawan" | "Mess";
-  groupNames?: string[];
-  emptyTitle: string;
-  emptyBody: string;
-}[] = [
+const CATEGORY_TABS: { id: "mrep" | "hrep" | "hsr" | "drep"; label: string; emptyTitle: string; emptyBody: string }[] = [
+  {
+    id: "mrep",
+    label: "M-Rep",
+    emptyTitle: "Mess Representative (M-Rep) Markets",
+    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
+  },
   {
     id: "hrep",
-    label: "Hostel Representatives (H-Rep)",
-    groupUnit: "Bhawan",
-    groupNames: HOSTEL_NAMES,
+    label: "H-Rep",
     emptyTitle: "Hostel Representative (H-Rep) Markets",
     emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
   },
   {
     id: "hsr",
-    label: "Hostel Sports Representatives (HSR)",
-    groupUnit: "Bhawan",
-    groupNames: HOSTEL_NAMES,
+    label: "HSR",
     emptyTitle: "Hostel Sports Representative (HSR) Markets",
     emptyBody: "Sports Representative election markets will open once candidate lists are announced.",
   },
   {
-    id: "mrep",
-    label: "Mess Representatives (M-Rep)",
-    groupUnit: "Mess",
-    groupNames: MESS_NAMES,
-    emptyTitle: "Mess Representative (M-Rep) Markets",
-    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
-  },
-  {
     id: "drep",
-    label: "Day Scholar Representative (D-Rep)",
+    label: "D-Rep",
     emptyTitle: "Day Scholar Representative (D-Rep) Markets",
     emptyBody: "This market will appear here once officially declared by the Election Commission.",
   },
 ];
 
-// Groups (Bhawans/Messes) beyond this many are collapsed behind "Show all"
-// by default — most sections have ~9-13 groups of usually one market
-// each, and rendering all of them up front on every load is the "loads
-// everything at once" this replaces.
-const DEFAULT_VISIBLE_GROUPS = 6;
+function matchesSearch(m: SnapshotMarket, query: string): boolean {
+  const q = query.toLowerCase();
+  return (
+    m.question.toLowerCase().includes(q) ||
+    m.outcomes.some((o) => o.label.toLowerCase().includes(q)) ||
+    Boolean(m.category?.toLowerCase().includes(q))
+  );
+}
 
-function CategorySection({
+// One category tab's content: its own search bar, an open-markets grid
+// ranked by 24h volume (hottest first), and a resolved sub-section if any.
+function CategoryTabPanel({
   def,
-  marketsInSection,
-  expanded,
-  onToggleExpand,
-  searching,
+  markets,
 }: {
-  def: (typeof CATEGORY_SECTIONS)[number];
-  marketsInSection: SnapshotMarket[];
-  expanded: boolean;
-  onToggleExpand: () => void;
-  searching: boolean;
+  def: (typeof CATEGORY_TABS)[number];
+  markets: SnapshotMarket[];
 }) {
-  if (marketsInSection.length === 0) {
-    // While actively searching, an empty section just means no matches
-    // there — showing every category's "nothing here yet" placeholder at
-    // once would be noise, not signal.
-    if (searching) return null;
-    return (
-      <section className="space-y-2">
-        <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">{def.label}</h2>
-        <div className="border-2 border-dashed border-white/30 p-6 text-center">
-          <h3 className="font-mono text-sm font-bold uppercase text-foreground">{def.emptyTitle}</h3>
-          <p className="mt-1 font-mono text-xs text-steel">{def.emptyBody}</p>
-        </div>
-      </section>
-    );
-  }
+  const [search, setSearch] = useState("");
 
-  const groups: [string, SnapshotMarket[]][] = def.groupNames
-    ? Object.entries(
-        marketsInSection.reduce<Record<string, SnapshotMarket[]>>((acc, m) => {
-          const g = extractGroupName(m.question, def.groupNames!);
-          (acc[g] ??= []).push(m);
-          return acc;
-        }, {})
-      ).sort((a, b) => a[0].localeCompare(b[0]))
-    : [["", marketsInSection]];
+  const openMarkets = useMemo(
+    () => markets.filter((m) => m.status === "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0)),
+    [markets]
+  );
+  const resolvedMarkets = useMemo(
+    () => markets.filter((m) => m.status !== "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0)),
+    [markets]
+  );
 
-  const showAll = expanded || searching || groups.length <= DEFAULT_VISIBLE_GROUPS;
-  const visibleGroups = showAll ? groups : groups.slice(0, DEFAULT_VISIBLE_GROUPS);
+  const filteredOpen = useMemo(() => {
+    if (!search.trim()) return openMarkets;
+    return openMarkets.filter((m) => matchesSearch(m, search));
+  }, [openMarkets, search]);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">{def.label}</h2>
-        <span className="font-mono text-[11px] text-steel">
-          {marketsInSection.length} market{marketsInSection.length === 1 ? "" : "s"}
-        </span>
+    <div className="space-y-6">
+      <div className="flex items-center gap-3 border-2 border-white/20 px-4 py-3">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">Search</span>
+        <div className="relative max-w-xs flex-1">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={`SEARCH ${def.label}…`}
+            className="w-full border-2 border-white/30 bg-black py-1.5 pl-3 pr-8 font-mono text-xs uppercase text-foreground placeholder-steel focus:border-acid focus:outline-none"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-steel hover:text-crimson"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="space-y-4">
-        {visibleGroups.map(([groupName, groupMarkets]) => (
-          <div key={groupName || def.id}>
-            {groupName && (
-              <h3 className="mb-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan">
-                {groupName} {def.groupUnit}
-              </h3>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {groupMarkets.map((m) => (
-                <MarketCard key={m.id} market={m} />
-              ))}
+      {filteredOpen.length > 0 ? (
+        <section className="grid gap-3 sm:grid-cols-2">
+          {filteredOpen.map((m) => (
+            <MarketCard key={m.id} market={m} />
+          ))}
+        </section>
+      ) : (
+        <div className="border-2 border-dashed border-white/30 p-8 text-center">
+          {search.trim() ? (
+            <div className="space-y-1">
+              <h3 className="font-mono text-sm font-bold uppercase text-foreground">No markets found</h3>
+              <p className="font-mono text-xs text-steel">Try a different search term.</p>
             </div>
-          </div>
-        ))}
-      </div>
-
-      {!showAll && (
-        <button
-          onClick={onToggleExpand}
-          className="w-full border-2 border-white/20 py-2 font-mono text-xs font-bold uppercase text-steel transition-colors hover:border-white hover:text-foreground"
-        >
-          Show all {groups.length} {def.groupUnit ? `${def.groupUnit}s` : ""} →
-        </button>
+          ) : (
+            <div className="space-y-1">
+              <h3 className="font-mono text-sm font-bold uppercase text-foreground">{def.emptyTitle}</h3>
+              <p className="font-mono text-xs text-steel">{def.emptyBody}</p>
+            </div>
+          )}
+        </div>
       )}
-    </section>
+
+      {resolvedMarkets.length > 0 && !search.trim() && (
+        <section className="border-t-2 border-white/20 pt-4">
+          <h2 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-steel">
+            Closed &amp; Resolved
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {resolvedMarkets.map((m) => (
+              <MarketCard key={m.id} market={m} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
 export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snapshot }) {
   const { snapshot, error, isLoading } = useSnapshot(initialSnapshot);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<PageTab>("su");
 
   const markets = useMemo(() => snapshot?.markets ?? [], [snapshot]);
 
@@ -236,50 +212,29 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   const gensecMarket = markets.find((m) => m.slug === "su-gensec-2026");
   const hasLiveTrack = prezMarket?.status === "open" || gensecMarket?.status === "open";
 
-  const openMarkets = useMemo(() => markets.filter((m) => m.status === "open"), [markets]);
-
-  const searching = searchQuery.trim().length > 0;
-  const searchFilteredMarkets = useMemo(() => {
-    if (!searching) return openMarkets;
-    const q = searchQuery.toLowerCase();
-    return openMarkets.filter((m) => {
-      const matchesQuestion = m.question.toLowerCase().includes(q);
-      const matchesOutcomes = m.outcomes.some((o) => o.label.toLowerCase().includes(q));
-      const matchesCategory = m.category?.toLowerCase().includes(q);
-      return matchesQuestion || matchesOutcomes || matchesCategory;
-    });
-  }, [openMarkets, searching, searchQuery]);
-
-  const marketsBySection = useMemo(() => {
-    const map: Record<string, SnapshotMarket[]> = { hrep: [], hsr: [], mrep: [], drep: [] };
-    for (const m of searchFilteredMarkets) {
+  const marketsByCategory = useMemo(() => {
+    const map: Record<string, SnapshotMarket[]> = { mrep: [], hrep: [], hsr: [], drep: [] };
+    for (const m of markets) {
       const cat = getMarketCategory(m);
       if (cat in map) map[cat].push(m);
     }
-    for (const key of Object.keys(map)) {
-      map[key].sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
-    }
     return map;
-  }, [searchFilteredMarkets]);
-
-  const settledMarkets = useMemo(() => {
-    return markets.filter((m) => m.status !== "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0));
   }, [markets]);
 
-  const total24hVolume = useMemo(() => {
-    return markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0);
-  }, [markets]);
+  const openMarketsCount = useMemo(() => markets.filter((m) => m.status === "open").length, [markets]);
+  const total24hVolume = useMemo(() => markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0), [markets]);
 
-  const noSearchResults = searching && searchFilteredMarkets.length === 0;
-
-  const toggleSection = (id: string) => {
-    setExpandedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const tabCounts = useMemo(() => {
+    const counts: Record<PageTab, number> = { su: 0, live: hasLiveTrack ? 2 : 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
+    for (const m of markets) {
+      if (m.status !== "open") continue;
+      const cat = getMarketCategory(m);
+      if (cat === "su" || cat === "mrep" || cat === "hrep" || cat === "hsr" || cat === "drep") {
+        counts[cat]++;
+      }
+    }
+    return counts;
+  }, [markets, hasLiveTrack]);
 
   // SWR's `isLoading` is true on every fresh mount by default (it always
   // schedules a revalidation), independent of whether `fallbackData` is
@@ -302,6 +257,15 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     );
   }
 
+  const tabs: { id: PageTab; label: string; count: number }[] = [
+    { id: "su", label: "SU", count: tabCounts.su },
+    { id: "live", label: "Live", count: tabCounts.live },
+    { id: "mrep", label: "M-Rep", count: tabCounts.mrep },
+    { id: "hrep", label: "H-Rep", count: tabCounts.hrep },
+    { id: "hsr", label: "HSR", count: tabCounts.hsr },
+    { id: "drep", label: "D-Rep", count: tabCounts.drep },
+  ];
+
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4">
       {/* Top Header */}
@@ -319,7 +283,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
         </div>
         <div className="flex items-center gap-3 font-mono text-xs text-steel">
           <span>
-            <strong className="font-bold text-acid">{openMarkets.length}</strong> ACTIVE MARKETS
+            <strong className="font-bold text-acid">{openMarketsCount}</strong> ACTIVE MARKETS
           </span>
           <span className="text-white/20">·</span>
           <span>
@@ -328,76 +292,54 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
         </div>
       </div>
 
-      {/* Featured Executive Spotlight (Live President & GenSec Odds) */}
-      <FeaturedHero markets={markets} />
-
-      {/* Live Markets — 5-minute "who's leading" rounds on the two headline
-          races, always visible above the category sections below. */}
-      {hasLiveTrack && (
-        <section className="space-y-4 border-b-2 border-white/20 pb-6">
-          <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-            Live Markets
-          </h2>
-          {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
-          {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
-        </section>
-      )}
-
-      {/* Search — its own header, separate from the section headers below */}
-      <div className="flex items-center gap-3 border-2 border-white/20 px-4 py-3">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">Browse</span>
-        <div className="relative max-w-xs flex-1">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="SEARCH CANDIDATE, HOSTEL, OR MESS…"
-            className="w-full border-2 border-white/30 bg-black py-1.5 pl-3 pr-8 font-mono text-xs uppercase text-foreground placeholder-steel focus:border-acid focus:outline-none"
-          />
-          {searchQuery && (
+      {/* Horizontal tab switcher */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
             <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-steel hover:text-crimson"
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
+                isActive
+                  ? "border-acid bg-acid text-black"
+                  : "border-white/30 text-steel hover:border-white hover:text-foreground"
+              }`}
             >
-              ✕
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
+                  isActive ? "bg-black/20 text-black" : "bg-white/10 text-steel"
+                }`}
+              >
+                {tab.count}
+              </span>
             </button>
-          )}
-        </div>
+          );
+        })}
       </div>
 
-      {/* Category Sections */}
-      {noSearchResults ? (
-        <div className="border-2 border-dashed border-white/30 p-8 text-center">
-          <h3 className="font-mono text-sm font-bold uppercase text-foreground">No markets found</h3>
-          <p className="font-mono text-xs text-steel">Try a different search term.</p>
-        </div>
-      ) : (
-        <div className="space-y-8">
-          {CATEGORY_SECTIONS.map((def) => (
-            <CategorySection
-              key={def.id}
-              def={def}
-              marketsInSection={marketsBySection[def.id]}
-              expanded={expandedSections.has(def.id)}
-              onToggleExpand={() => toggleSection(def.id)}
-              searching={searching}
-            />
-          ))}
-        </div>
-      )}
+      {/* Tab content — only the active tab renders */}
+      {activeTab === "su" && <FeaturedHero markets={markets} />}
 
-      {/* Settled / Resolved Markets Section */}
-      {settledMarkets.length > 0 && !searching && (
-        <section className="border-t-2 border-white/20 pt-6">
-          <h2 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-steel">
-            Closed &amp; Resolved
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {settledMarkets.map((m) => (
-              <MarketCard key={m.id} market={m} />
-            ))}
+      {activeTab === "live" &&
+        (hasLiveTrack ? (
+          <div className="space-y-4">
+            {prezMarket && <LiveRoundSection parentMarket={prezMarket} roleTitle="SU President" />}
+            {gensecMarket && <LiveRoundSection parentMarket={gensecMarket} roleTitle="SU General Secretary" />}
           </div>
-        </section>
+        ) : (
+          <div className="border-2 border-dashed border-white/30 p-8 text-center">
+            <h3 className="font-mono text-sm font-bold uppercase text-foreground">No live rounds right now</h3>
+            <p className="font-mono text-xs text-steel">Live rounds run while the SU races are open.</p>
+          </div>
+        ))}
+
+      {CATEGORY_TABS.map(
+        (def) =>
+          activeTab === def.id && (
+            <CategoryTabPanel key={def.id} def={def} markets={marketsByCategory[def.id]} />
+          )
       )}
     </main>
   );

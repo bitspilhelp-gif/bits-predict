@@ -82,6 +82,18 @@ function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
 
 type PageTab = "su" | "live" | "mrep" | "hrep" | "hsr" | "drep";
 
+type CategoryTabDef = { id: string; label: string; emptyTitle: string; emptyBody: string };
+
+// Rendered below FeaturedHero's two spotlight cards — every other "su"
+// market (e.g. side-bet markets like manifesto races) that isn't one of
+// the two headline races, which FeaturedHero renders on its own.
+const SU_TAB_DEF: CategoryTabDef = {
+  id: "su",
+  label: "SU",
+  emptyTitle: "More SU Markets",
+  emptyBody: "Other Students' Union markets will appear here as they're opened.",
+};
+
 const CATEGORY_TABS: { id: "mrep" | "hrep" | "hsr" | "drep"; label: string; emptyTitle: string; emptyBody: string }[] = [
   {
     id: "mrep",
@@ -124,7 +136,7 @@ function CategoryTabPanel({
   def,
   markets,
 }: {
-  def: (typeof CATEGORY_TABS)[number];
+  def: CategoryTabDef;
   markets: SnapshotMarket[];
 }) {
   const [search, setSearch] = useState("");
@@ -215,13 +227,21 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   const hasLiveTrack = prezMarket?.status === "open" || gensecMarket?.status === "open";
 
   const marketsByCategory = useMemo(() => {
-    const map: Record<string, SnapshotMarket[]> = { mrep: [], hrep: [], hsr: [], drep: [] };
+    const map: Record<string, SnapshotMarket[]> = { su: [], mrep: [], hrep: [], hsr: [], drep: [] };
     for (const m of markets) {
       const cat = getMarketCategory(m);
       if (cat in map) map[cat].push(m);
     }
     return map;
   }, [markets]);
+
+  // FeaturedHero already renders these two headline races as spotlight
+  // cards — everything else tagged "su" (e.g. manifesto side markets)
+  // lists below them so it isn't just invisible on the SU tab.
+  const otherSuMarkets = useMemo(
+    () => marketsByCategory.su.filter((m) => m.slug !== "su-president-2026" && m.slug !== "su-gensec-2026"),
+    [marketsByCategory]
+  );
 
   const { data: liveRounds } = useSWR(LIVE_ROUNDS_KEY, fetchLiveRounds, { refreshInterval: 3000 });
   const liveRoundCount = liveRounds?.count;
@@ -339,6 +359,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
       {/* Tab content — only the active tab renders */}
       {activeTab === "su" && <FeaturedHero markets={markets} />}
+      {activeTab === "su" && <CategoryTabPanel def={SU_TAB_DEF} markets={otherSuMarkets} />}
 
       {activeTab === "live" &&
         (hasLiveTrack ? (

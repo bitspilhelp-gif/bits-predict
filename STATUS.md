@@ -54,4 +54,4 @@ All items from the setup checklist are now complete:
 - Run `scripts/loadtest.ts --clients=200 --duration=300` against the live project for Phase 7's stress test, watch Supabase CPU.
 - Exercise `/admin` end to end (create → open → resolve/void, confirm `admin_log` rows) on `https://bits-predict.vercel.app`.
 - Exercise `/portfolio` with an actual funded position (confirms P&L ties to `sum(trades.cost)`).
-- Verify mobile layout across narrow viewports.
+- Verify mobile layout across narrow viewports.[DONE]

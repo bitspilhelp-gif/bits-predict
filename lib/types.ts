@@ -35,6 +35,8 @@ export type Market = {
   resolved_at: string | null;
   resolved_by: string | null;
   created_at: string;
+  /** Set only on Live Round markets — the headline race this round tracks. */
+  parent_market_id: string | null;
 };
 
 export type Announcement = {

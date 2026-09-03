@@ -17,6 +17,19 @@ export function formatCountdown(closesAt: string): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
+/** Absolute clock time in IST, explicit about the timezone rather than
+ * relying on the viewer's browser defaulting to it correctly. */
+export function formatTimeIST(iso: string): string {
+  const time = new Date(iso).toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  return `${time} IST`;
+}
+
 export function timeUntil(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return "closed";

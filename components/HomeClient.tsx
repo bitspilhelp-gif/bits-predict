@@ -361,16 +361,8 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
       {activeTab === "live" &&
         (hasLiveTrack ? (
-          <section className="space-y-4">
-            <div className="flex items-center gap-2 border-2 border-crimson bg-crimson/10 px-4 py-2.5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping bg-crimson opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 bg-crimson" />
-              </span>
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-crimson">
-                Live — new round every 5 minutes
-              </span>
-            </div>
+          <section className="space-y-3">
+            <p className="font-mono text-[11px] text-steel">A new round opens every 5 minutes.</p>
             <div className="grid gap-3.5 md:grid-cols-2">
               {prezMarket && <LiveRoundCard parentMarketId={prezMarket.id} roleTitle="SU President" />}
               {gensecMarket && <LiveRoundCard parentMarketId={gensecMarket.id} roleTitle="SU General Secretary" />}

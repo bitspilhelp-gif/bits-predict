@@ -25,10 +25,11 @@ export default async function MarketPage({ params }: PageProps<"/m/[slug]">) {
 
   if (!market) notFound();
 
-  const [{ data: outcomes }, initialSnapshot, initialUser] = await Promise.all([
+  const [{ data: outcomes }, initialSnapshot, initialUser, parentData] = await Promise.all([
     admin.from("outcomes").select("*").eq("market_id", market.id).order("ord"),
     getSnapshotForSSR(),
     getInitialUser(market.id),
+    getParentMarket(admin, (market as Market).parent_market_id),
   ]);
 
   return (
@@ -37,8 +38,29 @@ export default async function MarketPage({ params }: PageProps<"/m/[slug]">) {
       outcomes={(outcomes ?? []) as Outcome[]}
       initialSnapshot={initialSnapshot ?? undefined}
       initialUser={initialUser}
+      parentMarket={parentData?.market}
+      parentOutcomes={parentData?.outcomes}
     />
   );
+}
+
+// Live Round markets track a headline race (su-president-2026 / -gensec-)
+// via parent_market_id — this pulls that market's own chart data so
+// MarketDetail can show "what's actually happening in the real race"
+// alongside the round's own price.
+async function getParentMarket(
+  admin: ReturnType<typeof createAdminClient>,
+  parentMarketId: string | null
+): Promise<{ market: Market; outcomes: Outcome[] } | undefined> {
+  if (!parentMarketId) return undefined;
+
+  const [{ data: parentMarket }, { data: parentOutcomes }] = await Promise.all([
+    admin.from("markets").select("*").eq("id", parentMarketId).maybeSingle(),
+    admin.from("outcomes").select("*").eq("market_id", parentMarketId).order("ord"),
+  ]);
+
+  if (!parentMarket) return undefined;
+  return { market: parentMarket as Market, outcomes: (parentOutcomes ?? []) as Outcome[] };
 }
 
 // Seeds TradePanel's balance/holdings on first paint (same server-session

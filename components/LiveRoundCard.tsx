@@ -5,10 +5,11 @@ import Link from "next/link";
 import useSWR from "swr";
 import { createClient } from "@/lib/supabase/client";
 import { lmsrPrice } from "@/lib/lmsr";
-import { formatCountdown, formatPrice } from "@/lib/format";
+import { formatTimeIST, formatPrice } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
-import { LoadingLogo } from "@/components/Logo";
+import { LoadingLogo, LogoPulse } from "@/components/Logo";
 import SpotlightBorder from "@/components/SpotlightBorder";
+import LiveCountdown from "@/components/LiveCountdown";
 
 const supabase = createClient();
 
@@ -87,12 +88,20 @@ export default function LiveRoundCard({
 
   if (!round || expired) {
     return (
-      <div className="flex h-56 flex-col gap-3 border-2 border-white bg-black p-4.5 shadow-brutal">
-        {liveBadge}
-        <div className="flex flex-1 items-center justify-center">
-          <LoadingLogo label="Resolving…" />
+      <SpotlightBorder color="var(--crimson)">
+        <div className="flex h-56 flex-col gap-4 border-2 border-white bg-black p-4.5 shadow-brutal">
+          {liveBadge}
+          <div className="flex flex-1 flex-col items-center justify-center gap-3">
+            <LogoPulse size={48} className="text-crimson" />
+            <div className="text-center">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+                Resolving…
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-steel">Next round starts shortly</p>
+            </div>
+          </div>
         </div>
-      </div>
+      </SpotlightBorder>
     );
   }
 
@@ -109,9 +118,15 @@ export default function LiveRoundCard({
         <div>
           <div className="flex items-center justify-between gap-2">
             {liveBadge}
-            <span className="font-mono text-[11px] font-bold uppercase tabular-nums text-steel">
-              {formatCountdown(round.market.closes_at)}
-            </span>
+            <div className="text-right">
+              <LiveCountdown
+                closesAt={round.market.closes_at}
+                className="block font-mono text-[11px] font-bold uppercase tabular-nums text-steel"
+              />
+              <span className="block font-mono text-[10px] tabular-nums text-steel/60">
+                {formatTimeIST(round.market.closes_at)}
+              </span>
+            </div>
           </div>
 
           <h3 className="mt-2 text-base font-bold uppercase tracking-tight text-foreground group-hover:text-acid">

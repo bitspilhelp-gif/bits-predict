@@ -17,7 +17,7 @@ export default function LearnPage() {
   return (
     <main className="mx-auto max-w-3xl space-y-8 p-4 py-8">
       {/* Header */}
-      <div className="flex items-center gap-4 border-b-2 border-white pb-5">
+      <div className="flex items-center gap-4">
         <Logo size={48} className="shrink-0 text-acid" />
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan">
@@ -29,25 +29,6 @@ export default function LearnPage() {
           <p className="mt-1 font-mono text-xs leading-relaxed text-steel">
             Everything in one place: how odds work, how to trade, and the full ruleset. No fine print elsewhere.
           </p>
-        </div>
-      </div>
-
-      {/* TL;DR stat strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <div className="border border-acid px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-acid">
-          10,000 Points Grant
-        </div>
-        <div className="border border-cyan px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-cyan">
-          Prices = Odds
-        </div>
-        <div className="border border-violet px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-violet">
-          1 Account / Person
-        </div>
-        <div className="border border-crimson px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-crimson">
-          Fully Auditable
-        </div>
-        <div className="col-span-2 border border-acid px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-acid sm:col-span-1">
-          100% Anonymous
         </div>
       </div>
 

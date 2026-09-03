@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import { signInWithGoogle, signOut } from "@/app/auth/actions";
 import { SignInButton } from "@/components/SignInButton";
-import { LogoDraw } from "@/components/Logo";
+import { Logo } from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
@@ -117,7 +117,7 @@ export default function Nav({ profile }: { profile: Profile | null }) {
       <nav className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 text-sm">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2 uppercase tracking-tight text-foreground">
-            <LogoDraw size={22} className="text-acid" />
+            <Logo size={22} className="text-acid" />
             <span>
               <b className="font-bold">BITS</b> <span className="font-medium">PREDICT</span>
             </span>

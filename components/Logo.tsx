@@ -27,10 +27,9 @@ export function Logo({ size = 24, className = "" }: LogoProps) {
 }
 
 // Draw-on entrance: strokes trace in, then rise into place. Both animations
-// are `forwards` (not `infinite`) — plays once and holds. Lives in Nav.tsx,
-// which is part of the root layout and so only mounts once per full page
-// load, not per client-side navigation — a "startup" animation with no
-// splash screen or extra engineering required.
+// are `forwards` (not `infinite`) — plays once and holds. Lives in
+// SplashScreen.tsx, which is part of the root layout and so only mounts
+// once per full page load, not per client-side navigation.
 export function LogoDraw({ size = 24, className = "" }: LogoProps) {
   return (
     <svg

@@ -4,6 +4,7 @@ import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import SplashScreen from "@/components/SplashScreen";
 import TickerTape from "@/components/TickerTape";
 import { OnboardingUsernameModal } from "@/components/OnboardingUsernameModal";
 import { createClient } from "@/lib/supabase/server";
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${displayFont.variable} ${monoFont.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        <SplashScreen />
         <TickerTape initialSnapshot={initialSnapshot ?? undefined} />
         <Nav profile={profile} />
         <Suspense fallback={null}>

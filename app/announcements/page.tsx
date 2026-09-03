@@ -10,7 +10,7 @@ export default async function AnnouncementsPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-4 py-8">
-      <div className="flex items-center gap-4 border-b-2 border-white pb-5">
+      <div className="flex items-center gap-4">
         <Logo size={48} className="shrink-0 text-acid" />
         <div>
           <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">Announcements</h1>

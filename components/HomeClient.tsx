@@ -291,17 +291,12 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4">
       {/* Top Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-white pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3">
           <Logo size={36} className="shrink-0 text-acid" />
-          <div>
-            <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">
-              Election Markets
-            </h1>
-            <p className="mt-0.5 font-mono text-xs text-steel">
-              Real-time LMSR prediction odds for BITS Pilani Students&apos; Union elections.
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">
+            Election Markets
+          </h1>
         </div>
         <div className="flex items-center gap-3 font-mono text-xs text-steel">
           <span>

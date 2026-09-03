@@ -10,7 +10,7 @@ export default function LeaderboardClient({ initialSnapshot }: { initialSnapshot
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-4">
-      <div className="flex items-center gap-3 border-b-2 border-white pb-4">
+      <div className="flex items-center gap-3">
         <Logo size={36} className="shrink-0 text-acid" />
         <div>
           <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">Trader Leaderboard</h1>

@@ -6,6 +6,13 @@ export const metadata = {
   description: "How BITS Predict works, how odds are calculated using LMSR, how to trade, and the full ruleset.",
 };
 
+const ACCENTS = {
+  acid: { text: "text-acid", border: "border-acid" },
+  cyan: { text: "text-cyan", border: "border-cyan" },
+  violet: { text: "text-violet", border: "border-violet" },
+  crimson: { text: "text-crimson", border: "border-crimson" },
+} as const;
+
 const STEPS = [
   { title: "Select a market", body: "Browse SU Elections, Bhawan H-Reps, Mess Reps, or Day Scholar races from the dashboard." },
   { title: "Choose a candidate & mode", body: "Buy the outcome you believe will win, or sell existing shares to take profits early." },
@@ -13,30 +20,57 @@ const STEPS = [
   { title: "Confirm", body: "Click Buy to execute. Your position and balance update instantly." },
 ];
 
+function SectionHeading({
+  number,
+  title,
+  accent,
+}: {
+  number: string;
+  title: string;
+  accent: keyof typeof ACCENTS;
+}) {
+  return (
+    <div className="flex items-end gap-3">
+      <span className={`font-mono text-2xl font-bold leading-none ${ACCENTS[accent].text} opacity-50`}>
+        {number}
+      </span>
+      <h2 className={`flex-1 border-b-2 ${ACCENTS[accent].border} pb-1.5 text-base font-bold uppercase tracking-tight text-foreground`}>
+        {title}
+      </h2>
+    </div>
+  );
+}
+
 export default function LearnPage() {
   return (
-    <main className="mx-auto max-w-3xl space-y-8 p-4 py-8">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Logo size={48} className="shrink-0 text-acid" />
-        <div>
-          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan">
-            Guide &amp; Rules
-          </span>
-          <h1 className="mt-1 text-2xl font-bold uppercase tracking-tight text-foreground">
-            How BITS Predict Works
-          </h1>
-          <p className="mt-1 font-mono text-xs leading-relaxed text-steel">
-            Everything in one place: how odds work, how to trade, and the full ruleset. No fine print elsewhere.
-          </p>
+    <main className="mx-auto max-w-3xl space-y-10 p-4 py-10">
+      {/* Hero */}
+      <div className="space-y-5">
+        <div className="flex h-1 w-full gap-px">
+          <div className="flex-1 bg-acid" />
+          <div className="flex-1 bg-cyan" />
+          <div className="flex-1 bg-violet" />
+          <div className="flex-1 bg-crimson" />
+        </div>
+        <div className="flex items-center gap-4">
+          <Logo size={56} className="shrink-0 text-acid" />
+          <div>
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan">
+              Guide &amp; Rules
+            </span>
+            <h1 className="mt-1 text-3xl font-bold uppercase tracking-tight text-foreground">
+              How BITS Predict Works
+            </h1>
+            <p className="mt-1.5 max-w-md font-mono text-xs leading-relaxed text-steel">
+              Everything in one place: how odds work, how to trade, and the full ruleset. No fine print elsewhere.
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Core Mechanics */}
+      {/* 1. What This Is */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          1. What This Is
-        </h2>
+        <SectionHeading number="01" title="What This Is" accent="acid" />
         <p className="font-mono text-xs leading-relaxed text-steel">
           A play-money prediction market, open to holders of a{" "}
           <code className="border border-white/20 bg-white/5 px-1 py-0.5 text-foreground">
@@ -50,97 +84,102 @@ export default function LearnPage() {
         </p>
       </section>
 
+      {/* 2. Understanding Prices */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          2. Understanding Market Prices &amp; Probabilities
-        </h2>
-        <div className="space-y-3 font-mono text-xs leading-relaxed text-steel">
-          <p>
-            In each election market, candidate outcomes are priced between{" "}
-            <strong className="text-foreground">0% and 100%</strong>. The sum of all candidate
-            prices across any market always equals 100%.
-          </p>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>
-              If candidate <strong className="text-foreground">Pulkit</strong> is trading at{" "}
-              <strong className="text-foreground">35%</strong>, buying 1 share costs approximately 0.35 pts.
-            </li>
-            <li>
-              If Pulkit wins the official election, every share you own of Pulkit pays out{" "}
-              <strong className="text-acid">1.00 pt</strong> (a profit of 0.65 pts per share).
-            </li>
-            <li>
-              If Pulkit loses, shares in that outcome expire worth{" "}
-              <strong className="text-crimson">0.00 pts</strong>.
-            </li>
-          </ul>
+        <SectionHeading number="02" title="Market Prices & Probabilities" accent="cyan" />
+        <p className="font-mono text-xs leading-relaxed text-steel">
+          Every candidate is priced between <strong className="text-foreground">0% and 100%</strong>.
+          The sum of all candidate prices in a market always equals 100% — the price is what the
+          market currently thinks the odds are.
+        </p>
+        <div className="border-2 border-white/20 bg-white/5 p-4 font-mono text-xs">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <span className="text-steel">Pulkit is trading at</span>
+            <strong className="text-foreground">35%</strong>
+          </div>
+          <div className="flex items-center justify-between border-b border-white/10 py-2">
+            <span className="text-steel">Buying 1 share costs</span>
+            <strong className="text-foreground">≈0.35 pts</strong>
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-steel">If Pulkit wins</span>
+            <strong className="text-acid">pays 1.00 pt (+0.65 profit)</strong>
+          </div>
+          <div className="flex items-center justify-between pt-1.5">
+            <span className="text-steel">If Pulkit loses</span>
+            <strong className="text-crimson">expires at 0.00 pts</strong>
+          </div>
         </div>
       </section>
 
-      {/* How LMSR Works */}
+      {/* 3. LMSR */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          3. The Automated Market Maker (LMSR)
-        </h2>
-        <div className="space-y-3 font-mono text-xs leading-relaxed text-steel">
-          <p>
-            BITS Predict uses Robin Hanson&apos;s{" "}
-            <strong className="text-foreground">Logarithmic Market Scoring Rule (LMSR)</strong> to
-            price all outcomes automatically:{" "}
-            <span className="text-cyan">p_i = e^(q_i / b) / ∑ (e^(q_j / b))</span>. Every market is
-            priced this way, not by matching buyers with sellers — you can always buy or sell, and
-            the price moves against you as you trade. This guarantees:
+        <SectionHeading number="03" title="The Automated Market Maker (LMSR)" accent="violet" />
+        <p className="font-mono text-xs leading-relaxed text-steel">
+          BITS Predict uses Robin Hanson&apos;s{" "}
+          <strong className="text-foreground">Logarithmic Market Scoring Rule</strong> to price
+          every outcome automatically — not by matching buyers with sellers, so you can always buy
+          or sell instantly, and the price moves against you as you trade.
+        </p>
+
+        <div className="border-2 border-violet bg-violet/5 p-5 text-center shadow-brutal">
+          <p className="font-mono text-base text-violet sm:text-lg">
+            p<sub>i</sub> = e<sup>q<sub>i</sub>/b</sup> / Σ e<sup>q<sub>j</sub>/b</sup>
           </p>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>
-              <strong className="text-foreground">Instant execution:</strong> you never wait for
-              another student to take the opposite side — the market maker fills every order immediately.
-            </li>
-            <li>
-              <strong className="text-foreground">Coupled odds:</strong> buying one candidate raises
-              their price while automatically lowering the others, so probabilities stay consistent.
-            </li>
-            <li>
-              <strong className="text-foreground">Bounded price impact:</strong> large trades move
-              prices smoothly according to the market&apos;s liquidity parameter (
-              <span className="text-foreground">b</span>).
-            </li>
-          </ul>
-          <p>
-            <a
-              href="https://mason.gmu.edu/~rhanson/mktscore.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-violet hover:text-foreground"
-            >
-              Go deeper: Hanson&apos;s original LMSR paper ↗
-            </a>
+          <p className="mt-2 font-mono text-[10px] uppercase tracking-wider text-steel">
+            Hanson&apos;s Logarithmic Market Scoring Rule
           </p>
         </div>
+
+        <ul className="space-y-1.5 font-mono text-xs leading-relaxed text-steel">
+          <li>
+            <strong className="text-foreground">Instant execution</strong> — the market maker fills
+            every order immediately, no waiting for a counterparty.
+          </li>
+          <li>
+            <strong className="text-foreground">Coupled odds</strong> — buying one candidate raises
+            their price and automatically lowers the others, so probabilities stay consistent.
+          </li>
+          <li>
+            <strong className="text-foreground">Bounded price impact</strong> — large trades move
+            prices smoothly according to the market&apos;s liquidity parameter (
+            <span className="text-foreground">b</span>).
+          </li>
+        </ul>
+        <a
+          href="https://mason.gmu.edu/~rhanson/mktscore.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block font-mono text-xs text-violet hover:text-foreground"
+        >
+          Go deeper: Hanson&apos;s original LMSR paper ↗
+        </a>
       </section>
 
-      {/* How to Trade Step-by-Step */}
+      {/* 4. How to Trade — connected step flow */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          4. How to Place a Trade
-        </h2>
-        <ol className="space-y-2 font-mono text-xs leading-relaxed text-steel">
+        <SectionHeading number="04" title="How to Place a Trade" accent="crimson" />
+        <ol>
           {STEPS.map((step, i) => (
-            <li key={step.title} className="flex gap-2.5">
-              <span className="shrink-0 text-acid">{i + 1}.</span>
-              <span>
-                <strong className="text-foreground">{step.title}</strong> — {step.body}
-              </span>
+            <li key={step.title} className="flex gap-4">
+              <div className="flex flex-col items-center">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-crimson bg-black font-mono text-xs font-bold text-crimson">
+                  {i + 1}
+                </span>
+                {i < STEPS.length - 1 && <span className="w-px flex-1 bg-white/15" />}
+              </div>
+              <div className={i < STEPS.length - 1 ? "pb-6 pt-1.5" : "pt-1.5"}>
+                <strong className="font-mono text-xs font-bold uppercase text-foreground">{step.title}</strong>
+                <p className="mt-0.5 font-mono text-xs leading-relaxed text-steel">{step.body}</p>
+              </div>
             </li>
           ))}
         </ol>
       </section>
 
-      {/* Resolution, Voiding & Trust */}
+      {/* 5. Resolution & Voided Markets */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          5. Resolution &amp; Voided Markets
-        </h2>
+        <SectionHeading number="05" title="Resolution & Voided Markets" accent="acid" />
         <div className="space-y-3 font-mono text-xs leading-relaxed text-steel">
           <p>
             Every market states its resolution source before it opens — check the market page.
@@ -168,34 +207,34 @@ export default function LearnPage() {
         </div>
       </section>
 
-      {/* Who Runs This */}
+      {/* 6. Who Runs This */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          6. Who Runs This
-        </h2>
+        <SectionHeading number="06" title="Who Runs This" accent="cyan" />
         <p className="font-mono text-xs leading-relaxed text-steel">
           This market is operated independently of any candidate or campaign. Admin actions
           (creating, closing, resolving, and voiding markets) are logged and auditable.
         </p>
       </section>
 
-      {/* Prizes */}
+      {/* 7. Prizes */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">
-          7. Prizes
-        </h2>
+        <SectionHeading number="07" title="Prizes" accent="violet" />
         <p className="font-mono text-xs leading-relaxed text-steel">
           The top 4 traders on the <strong className="text-foreground">Leaderboard</strong> when
           the election period ends each win a can of Diet Coke.
         </p>
       </section>
 
-      <p className="border-t-2 border-white/20 pt-5 font-mono text-xs text-steel">
-        Ready to test your election foresight?{" "}
-        <Link href="/" className="text-acid hover:text-foreground">
-          View election markets →
+      {/* CTA */}
+      <div className="flex flex-col items-center gap-3 border-2 border-acid bg-acid/5 p-6 text-center shadow-brutal-acid">
+        <p className="font-mono text-sm text-foreground">Ready to test your election foresight?</p>
+        <Link
+          href="/"
+          className="border-2 border-acid bg-acid px-5 py-2.5 font-mono text-xs font-bold uppercase text-black shadow-brutal-acid transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+        >
+          View Election Markets →
         </Link>
-      </p>
+      </div>
     </main>
   );
 }

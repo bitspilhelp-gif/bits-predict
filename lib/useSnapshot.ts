@@ -3,7 +3,12 @@
 import useSWR from "swr";
 import type { Snapshot } from "./types";
 
-const PRIMARY_URL = process.env.NEXT_PUBLIC_SNAPSHOT_URL || "/api/snapshot";
+// Exported so a successful trade can nudge this SWR key to revalidate
+// early (see TradePanel.tsx) instead of waiting out the full 2.5s poll —
+// low-value here specifically, since the CDN object itself is only
+// rewritten on Supabase Cron's own ~2s clock, not on demand, but harmless
+// and occasionally shaves a few hundred ms when the timing lines up.
+export const PRIMARY_URL = process.env.NEXT_PUBLIC_SNAPSHOT_URL || "/api/snapshot";
 
 // Deliberately no `cache: 'no-store'` here — we want the browser's normal
 // HTTP cache in play so it sends If-None-Match on revalidation and Storage

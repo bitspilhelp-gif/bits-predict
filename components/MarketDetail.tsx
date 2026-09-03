@@ -46,9 +46,10 @@ export default function MarketDetail({
 }) {
   const { snapshot } = useSnapshot(initialSnapshot);
 
-  const [priceOverride, setPriceOverride] = useState<{ outcomeId: string; price: number } | null>(
-    null
-  );
+  // Keyed by outcome id — covers every outcome in the market (LMSR is
+  // zero-sum coupled, so one trade moves every candidate's price), not
+  // just whichever one was actually traded. See TradePanel's onTraded.
+  const [priceOverride, setPriceOverride] = useState<Record<string, number> | null>(null);
   const [lastSnapshotAt, setLastSnapshotAt] = useState(snapshot?.generated_at);
   if (snapshot?.generated_at !== lastSnapshotAt) {
     setLastSnapshotAt(snapshot?.generated_at);
@@ -72,7 +73,7 @@ export default function MarketDetail({
       q: o.q,
     }));
   const liveOutcomes = baseOutcomes.map((o) =>
-    priceOverride && o.id === priceOverride.outcomeId ? { ...o, price: priceOverride.price } : o
+    priceOverride && o.id in priceOverride ? { ...o, price: priceOverride[o.id] } : o
   );
 
   const displayOutcomes = scrubRow
@@ -192,9 +193,7 @@ export default function MarketDetail({
               initialUserId={initialUser?.userId}
               initialBalance={initialUser?.balance}
               initialHoldings={initialUser?.holdings}
-              onTraded={({ outcomeId, priceAfter }) =>
-                setPriceOverride({ outcomeId, price: priceAfter })
-              }
+              onTraded={({ prices }) => setPriceOverride(prices)}
             />
 
             <div className="px-2 font-mono text-[11px] text-steel">

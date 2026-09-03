@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingLogo } from "@/components/Logo";
-import { sharesForPoints, previewSell, type TradePreview } from "@/lib/lmsr";
+import { sharesForPoints, previewSell, lmsrPrice, type TradePreview } from "@/lib/lmsr";
 import { formatPoints, formatPrice, formatShares } from "@/lib/format";
 import { signInWithGoogle } from "@/app/auth/actions";
 import { SignInButton } from "@/components/SignInButton";
 import { BALANCE_SWR_KEY } from "@/components/Nav";
+import { PRIMARY_URL } from "@/lib/useSnapshot";
 import type { SnapshotOutcome, MarketStatus } from "@/lib/types";
 
 type Props = {
@@ -17,7 +18,14 @@ type Props = {
   status: MarketStatus;
   closesAt: string;
   outcomes: SnapshotOutcome[];
-  onTraded?: (patch: { outcomeId: string; priceAfter: number; balance: number }) => void;
+  // `prices` covers every outcome in the market, not just the traded one —
+  // LMSR is zero-sum coupled, so buying one candidate pushes every other
+  // candidate's price down in the same instant. The traded outcome's entry
+  // is the exact server-computed price_after; the rest are recomputed
+  // client-side from the same updated q vector (lib/lmsr.ts mirrors the
+  // backend formula exactly), so the whole odds panel updates instantly
+  // instead of only the one outcome that was traded.
+  onTraded?: (patch: { prices: Record<string, number>; balance: number }) => void;
   // Seeded from the market page's server-side session read (same pattern
   // as app/layout.tsx's profile fetch), so signed-in traders see their
   // balance/holdings on first paint instead of a loading skeleton.
@@ -164,11 +172,31 @@ export default function TradePanel({
     if (userId) {
       globalMutate(BALANCE_SWR_KEY(userId), result.balance, { revalidate: false });
     }
+    // Nudge the shared snapshot poll to revalidate early. Low-value on its
+    // own here — the CDN object is only rewritten on Supabase Cron's own
+    // ~2s clock, not on demand, so this often just re-fetches the same
+    // stale object faster — but harmless, and the local price recompute
+    // below is what actually makes the odds panel update instantly.
+    globalMutate(PRIMARY_URL);
+
+    // Every outcome's price moves the instant this one trades (LMSR is
+    // zero-sum coupled) — recompute the full vector locally from the same
+    // updated q so the whole odds panel reflects it now, not just the
+    // traded outcome, without waiting for the next snapshot poll.
+    const newQ = qVec.slice();
+    newQ[idx] = (newQ[idx] ?? 0) + shares;
+    const prices: Record<string, number> = {};
+    outcomes.forEach((o, i) => {
+      // Trust the server's own number for the traded outcome; recompute
+      // the rest from the identical formula (lib/lmsr.ts mirrors the SQL).
+      prices[o.id] = i === idx ? result.price_after : lmsrPrice(newQ, b, i);
+    });
+
     setAmount("");
     setRefinedPreview(null);
     setRefinedFor(null);
     setJustTraded(true);
-    onTraded?.({ outcomeId, priceAfter: result.price_after, balance: result.balance });
+    onTraded?.({ prices, balance: result.balance });
   }
 
   const marketOpen = status === "open";

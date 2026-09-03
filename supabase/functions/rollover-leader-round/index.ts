@@ -226,6 +226,13 @@ async function rolloverTrack(supabase: SupabaseClient, parentSlug: string) {
     p_outcome_labels: labels,
   });
   if (createErr) {
+    // 23505 = unique_violation on markets_one_open_round_per_parent
+    // (0015_leader_round_single_open.sql): an overlapping invocation won
+    // the race and already opened this track's next round. Not a real
+    // failure — nothing to retry.
+    if (createErr.code === "23505") {
+      return { slug: parentSlug, action: resolved ? "resolved_race_lost" : "race_lost" };
+    }
     return { slug: parentSlug, action: "create_failed", detail: createErr.message };
   }
 

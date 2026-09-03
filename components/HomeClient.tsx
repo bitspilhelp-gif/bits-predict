@@ -3,28 +3,13 @@
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { useSnapshot } from "@/lib/useSnapshot";
-import { createClient } from "@/lib/supabase/client";
+import { fetchLiveRounds, LIVE_ROUNDS_KEY } from "@/lib/liveRounds";
 import MarketCard from "@/components/MarketCard";
 import FeaturedHero from "@/components/FeaturedHero";
 import LiveRoundCard from "@/components/LiveRoundCard";
 import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
-
-const supabase = createClient();
-
-// Live Round markets are deliberately excluded from the snapshot pipeline
-// (see lib/snapshot.ts) so they don't flood the homepage grid — but they
-// ARE real open markets, so the "active markets" stat should still count
-// them. Queried directly rather than through the snapshot for that reason.
-async function fetchLiveRoundCount(): Promise<number> {
-  const { count } = await supabase
-    .from("markets")
-    .select("*", { count: "exact", head: true })
-    .eq("category", "Live Round")
-    .eq("status", "open");
-  return count ?? 0;
-}
 
 type CategoryId = "su" | "hrep" | "drep" | "mrep" | "hsr";
 
@@ -238,7 +223,8 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     return map;
   }, [markets]);
 
-  const { data: liveRoundCount } = useSWR("live-round-count", fetchLiveRoundCount, { refreshInterval: 5000 });
+  const { data: liveRounds } = useSWR(LIVE_ROUNDS_KEY, fetchLiveRounds, { refreshInterval: 3000 });
+  const liveRoundCount = liveRounds?.count;
 
   const openMarketsCount = useMemo(
     () => markets.filter((m) => m.status === "open").length + (liveRoundCount ?? 0),

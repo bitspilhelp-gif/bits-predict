@@ -3,40 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { createClient } from "@/lib/supabase/client";
+import { fetchLiveRounds, LIVE_ROUNDS_KEY } from "@/lib/liveRounds";
 import { lmsrPrice } from "@/lib/lmsr";
 import { formatTimeIST, formatPrice } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
 import { LoadingLogo, LogoPulse } from "@/components/Logo";
 import SpotlightBorder from "@/components/SpotlightBorder";
 import LiveCountdown from "@/components/LiveCountdown";
-
-const supabase = createClient();
-
-type RoundOutcomeRow = { id: string; label: string; ord: number; q: number };
-type RoundMarketRow = { id: string; slug: string; b: number; closes_at: string };
-
-async function fetchOpenRound(parentMarketId: string) {
-  const { data: market, error: marketErr } = await supabase
-    .from("markets")
-    .select("id, slug, b, closes_at")
-    .eq("parent_market_id", parentMarketId)
-    .eq("status", "open")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (marketErr) throw marketErr;
-  if (!market) return null;
-
-  const { data: outcomes, error: outErr } = await supabase
-    .from("outcomes")
-    .select("id, label, ord, q")
-    .eq("market_id", market.id)
-    .order("ord", { ascending: true });
-  if (outErr) throw outErr;
-
-  return { market: market as RoundMarketRow, outcomes: (outcomes ?? []) as RoundOutcomeRow[] };
-}
 
 /**
  * Compact click-through card for the Live tab's main view — same
@@ -53,11 +26,8 @@ export default function LiveRoundCard({
   parentMarketId: string;
   roleTitle: string;
 }) {
-  const { data: round } = useSWR(
-    ["live-round-card", parentMarketId],
-    () => fetchOpenRound(parentMarketId),
-    { refreshInterval: 3000 }
-  );
+  const { data: liveRounds } = useSWR(LIVE_ROUNDS_KEY, fetchLiveRounds, { refreshInterval: 3000 });
+  const round = liveRounds ? liveRounds.rounds[parentMarketId] ?? null : undefined;
 
   const [, forceTick] = useState(0);
   useEffect(() => {

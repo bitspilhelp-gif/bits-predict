@@ -4,45 +4,37 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import type { TooltipContentProps, TooltipPayloadEntry } from "recharts";
-import { createClient } from "@/lib/supabase/client";
 import { lmsrPrice } from "@/lib/lmsr";
 import { formatPrice } from "@/lib/format";
 import { CANDIDATE_COLORS } from "@/lib/colors";
 import { LoadingLogo } from "@/components/Logo";
 
-type RawTrade = { outcome_id: string; shares: number; created_at: string };
+type RawTrade = { id: number; outcome_id: string; shares: number; created_at: string };
 
-// Safety cap, not a real limit: ARCHITECTURE.md §7 projects ~6,000 trades
-// total across the *whole* election, so no single market's history should
-// ever approach this. It exists to bound the query and the client-side
-// LMSR replay below in case a market runs far hotter than projected,
-// rather than letting either grow without bound.
-const TRADE_HISTORY_LIMIT = 5000;
-// PostgREST caps every response at 1000 rows regardless of .limit() — a
-// single request for TRADE_HISTORY_LIMIT silently truncates to the most
-// recent 1000 on any market that's actually traded past that (confirmed
-// live: su-president-2026 already has 1000+ trades). Paginate to actually
-// honor the cap above instead of a silent, smaller one.
-const PAGE_SIZE = 1000;
-
+// Routed through a cached server endpoint (not a direct browser->Supabase
+// query) so concurrent viewers of the same market share one upstream query
+// per cache window instead of one per open tab. Pagination/the 5000-row
+// safety cap now live server-side in app/api/markets/[marketId]/trades.
 async function fetchTrades(marketId: string): Promise<RawTrade[]> {
-  const supabase = createClient();
-  const all: RawTrade[] = [];
-  let offset = 0;
-  while (all.length < TRADE_HISTORY_LIMIT) {
-    const { data, error } = await supabase
-      .from("trades")
-      .select("outcome_id, shares, created_at")
-      .eq("market_id", marketId)
-      .order("created_at", { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    all.push(...page);
-    if (page.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
-  }
-  return all.reverse();
+  const res = await fetch(`/api/markets/${marketId}/trades`);
+  if (!res.ok) throw new Error(`trades fetch failed: ${res.status}`);
+  const { trades } = (await res.json()) as { trades: RawTrade[] };
+  return trades;
+}
+
+// SWR's default `compare` is a deep-equal over the whole array — it already
+// skips a re-render when data is unchanged, but still walks up to 5000
+// objects to find that out, every 5s tick, whether anything changed or not.
+// Trades are an append-only, chronologically ascending log with a bigserial
+// `id`, so the newest row's id uniquely fingerprints "did anything change"
+// in O(1): same length AND same last id means the exact same window came
+// back. This is what actually stops allRows' LMSR replay below from
+// re-running on every poll tick when nothing changed.
+function tradesEqual(a?: RawTrade[], b?: RawTrade[]): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  if (a.length === 0) return true;
+  return a[a.length - 1].id === b[a.length - 1].id;
 }
 
 type OutcomeMeta = {
@@ -71,6 +63,20 @@ const PALETTE = CANDIDATE_COLORS;
 type TimeRange = "15M" | "1H" | "6H" | "24H" | "ALL";
 type YAxisMode = "fixed" | "auto";
 
+// MarketDetail passes a freshly-mapped `outcomes` array on every render
+// (every ~2.5s, driven by its own snapshot poll), even when the underlying
+// prices/q haven't changed. allRows' LMSR replay below needs to key off
+// outcomes' *content*, not its object identity, or it re-runs the full
+// replay on every one of those ticks regardless of `tradesEqual` above.
+// This computes a cheap signature (only 2-6 outcomes) to use as the memo
+// dependency instead of the array reference — the memo body still reads
+// the current `outcomes` closure value directly, which is safe: on any
+// render where the signature actually changes, `outcomes` is guaranteed to
+// be that render's fresh value too.
+function outcomesSignature(outcomes: OutcomeMeta[]): string {
+  return outcomes.map((o) => `${o.id}:${o.price}:${o.q}:${o.label}`).join("|");
+}
+
 export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onScrub }: Props) {
   // SWR caches/dedupes across mounts (revisiting the market page no longer
   // re-fetches and re-replays trade history from scratch) and polls so new
@@ -78,19 +84,24 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
   const { data: tradeData, isLoading: tradeDataLoading } = useSWR(
     ["trades", marketId],
     () => fetchTrades(marketId),
-    { refreshInterval: 5000 }
+    { refreshInterval: 5000, compare: tradesEqual }
   );
   const [timeRange, setTimeRange] = useState<TimeRange>("ALL");
   const [yAxisMode, setYAxisMode] = useState<YAxisMode>("fixed");
   const [hiddenOutcomes, setHiddenOutcomes] = useState<Set<string>>(new Set());
   const [hoveredOutcomeId, setHoveredOutcomeId] = useState<string | null>(null);
 
-  // Map outcome ID to index in outcomes array
+  const outcomesKey = outcomesSignature(outcomes);
+
+  // Map outcome ID to index in outcomes array. Keyed on outcomesKey (a
+  // content fingerprint), not `outcomes` itself — see outcomesSignature's
+  // comment above.
   const outcomeIndexMap = useMemo(() => {
     const map = new Map<string, number>();
     outcomes.forEach((o, i) => map.set(o.id, i));
     return map;
-  }, [outcomes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on outcomesKey, see outcomesSignature's comment
+  }, [outcomesKey]);
 
   // Reconstruct the historical price curve using LMSR math.
   const allRows: ChartRow[] = useMemo(() => {
@@ -98,9 +109,9 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     if (N === 0) return [];
 
     // Wall-clock time is genuinely part of this chart's output (it's what
-    // draws the line to "now"); the memo's other deps (tradeData, outcomes,
-    // b, opensAt) already change often enough — via SWR's 5s poll — that
-    // this doesn't go stale for long.
+    // draws the line to "now"); the memo's other deps (tradeData,
+    // outcomesKey, b, opensAt) already change often enough — via SWR's
+    // 5s poll — that this doesn't go stale for long.
     // eslint-disable-next-line react-hooks/purity -- see comment above
     const openTimestamp = opensAt ? new Date(opensAt).getTime() : Date.now() - 24 * 60 * 60 * 1000;
     // eslint-disable-next-line react-hooks/purity -- see comment above
@@ -161,7 +172,8 @@ export default function PriceChart({ marketId, outcomes, b = 30000, opensAt, onS
     outcomes.forEach((o, i) => (latestRow[o.id] = lmsrPrice(q, b, i)));
     rows.push(latestRow);
     return rows;
-  }, [outcomes, b, opensAt, tradeData, outcomeIndexMap]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on outcomesKey (content fingerprint), not outcomes' object identity, see outcomesSignature's comment
+  }, [outcomesKey, b, opensAt, tradeData, outcomeIndexMap]);
 
   // Filter rows by selected Time Range
   const filteredRows = useMemo(() => {

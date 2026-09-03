@@ -53,8 +53,7 @@ Deno.serve(async (req) => {
   const { data: markets, error: marketsErr } = await supabase
     .from("markets")
     .select("id, slug, question, description, category, status, closes_at, b")
-    .neq("status", "draft")
-    .neq("category", "Live Round");
+    .neq("status", "draft");
   if (marketsErr) {
     return new Response(JSON.stringify({ error: marketsErr.message }), { status: 500 });
   }

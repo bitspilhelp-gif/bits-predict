@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSnapshot } from "@/lib/useSnapshot";
 import { lmsrPrice } from "@/lib/lmsr";
 import TradePanel from "@/components/TradePanel";
 import TradeTape from "@/components/TradeTape";
-import LiveCountdown from "@/components/LiveCountdown";
-import { timeUntil, formatTimeIST } from "@/lib/format";
+import { timeUntil } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
 import { getCategoryLabel } from "@/lib/categories";
 import { LoadingLogo } from "@/components/Logo";
@@ -40,16 +38,11 @@ export default function MarketDetail({
   outcomes,
   initialSnapshot,
   initialUser,
-  parentMarket,
-  parentOutcomes,
 }: {
   market: Market;
   outcomes: Outcome[];
   initialSnapshot?: Snapshot;
   initialUser?: InitialUser;
-  /** Set only when `market` is a Live Round — the headline race it tracks. */
-  parentMarket?: Market;
-  parentOutcomes?: Outcome[];
 }) {
   const { snapshot } = useSnapshot(initialSnapshot);
 
@@ -91,20 +84,6 @@ export default function MarketDetail({
 
   const categoryLabel = getCategoryLabel(market);
 
-  // Live Round markets resolve off the parent race's TWAP, not off their
-  // own price — showing what's actually happening there alongside the
-  // round's own chart is the whole point of this block. No snapshot
-  // lookup needed: parentOutcomes came straight from the DB server-side,
-  // same fallback math baseOutcomes uses above.
-  const parentOutcomesWithPrice: SnapshotOutcome[] | undefined = parentMarket && parentOutcomes
-    ? parentOutcomes.map((o, i) => ({
-        id: o.id,
-        label: o.label,
-        price: lmsrPrice(parentOutcomes.map((x) => x.q), parentMarket.b, i),
-        q: o.q,
-      }))
-    : undefined;
-
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4">
       {/* Header Bar */}
@@ -115,21 +94,9 @@ export default function MarketDetail({
               {categoryLabel}
             </span>
           )}
-          {market.status === "open" && parentMarket ? (
-            // Round markets live for 5 minutes — minute-granularity
-            // timeUntil() below is too coarse to feel "live" here.
-            <span className="flex items-baseline gap-1.5 font-mono text-xs font-bold uppercase text-steel">
-              <span>Closes in</span>
-              <LiveCountdown closesAt={market.closes_at} className="tabular-nums text-foreground" />
-              <span className="text-[10px] font-normal normal-case tabular-nums text-steel/60">
-                ({formatTimeIST(market.closes_at)})
-              </span>
-            </span>
-          ) : (
-            <span className="font-mono text-xs font-bold uppercase text-steel">
-              {market.status === "open" ? `Closes in ${timeUntil(market.closes_at)}` : `Status: ${market.status}`}
-            </span>
-          )}
+          <span className="font-mono text-xs font-bold uppercase text-steel">
+            {market.status === "open" ? `Closes in ${timeUntil(market.closes_at)}` : `Status: ${market.status}`}
+          </span>
         </div>
         <h1 className="mt-1 text-xl font-bold uppercase tracking-tight text-foreground">
           {market.question}
@@ -188,24 +155,6 @@ export default function MarketDetail({
             outcomes={liveOutcomes.map((o) => ({ id: o.id, label: o.label, price: o.price, q: o.q }))}
             onScrub={setScrubRow}
           />
-
-          {/* Main Market — the real race this round tracks and resolves off */}
-          {parentMarket && parentOutcomesWithPrice && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
-                <span>Main Market</span>
-                <Link href={`/m/${parentMarket.slug}`} className="text-acid hover:text-foreground">
-                  {parentMarket.question} →
-                </Link>
-              </div>
-              <PriceChart
-                marketId={parentMarket.id}
-                b={parentMarket.b}
-                opensAt={parentMarket.opens_at}
-                outcomes={parentOutcomesWithPrice}
-              />
-            </div>
-          )}
 
           {/* Market Rules & Source Card */}
           <div className="space-y-2 border-2 border-white/30 bg-black p-4 font-mono text-xs text-steel">

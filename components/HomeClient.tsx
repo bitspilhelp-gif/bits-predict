@@ -1,12 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import useSWR from "swr";
 import { useSnapshot } from "@/lib/useSnapshot";
-import { fetchLiveRounds, LIVE_ROUNDS_KEY } from "@/lib/liveRounds";
 import MarketCard from "@/components/MarketCard";
 import FeaturedHero from "@/components/FeaturedHero";
-import LiveRoundCard from "@/components/LiveRoundCard";
 import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
@@ -80,7 +77,7 @@ function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
   return "other";
 }
 
-type PageTab = "su" | "live" | "mrep" | "hrep" | "hsr" | "drep";
+type PageTab = "su" | "mrep" | "hrep" | "hsr" | "drep";
 
 type CategoryTabDef = { id: string; label: string; emptyTitle: string; emptyBody: string };
 
@@ -222,10 +219,6 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
   const markets = useMemo(() => snapshot?.markets ?? [], [snapshot]);
 
-  const prezMarket = markets.find((m) => m.slug === "su-president-2026");
-  const gensecMarket = markets.find((m) => m.slug === "su-gensec-2026");
-  const hasLiveTrack = prezMarket?.status === "open" || gensecMarket?.status === "open";
-
   const marketsByCategory = useMemo(() => {
     const map: Record<string, SnapshotMarket[]> = { su: [], mrep: [], hrep: [], hsr: [], drep: [] };
     for (const m of markets) {
@@ -243,17 +236,14 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     [marketsByCategory]
   );
 
-  const { data: liveRounds } = useSWR(LIVE_ROUNDS_KEY, fetchLiveRounds, { refreshInterval: 3000 });
-  const liveRoundCount = liveRounds?.count;
-
   const openMarketsCount = useMemo(
-    () => markets.filter((m) => m.status === "open").length + (liveRoundCount ?? 0),
-    [markets, liveRoundCount]
+    () => markets.filter((m) => m.status === "open").length,
+    [markets]
   );
   const total24hVolume = useMemo(() => markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0), [markets]);
 
   const tabCounts = useMemo(() => {
-    const counts: Record<PageTab, number> = { su: 0, live: liveRoundCount ?? 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
+    const counts: Record<PageTab, number> = { su: 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
     for (const m of markets) {
       if (m.status !== "open") continue;
       const cat = getMarketCategory(m);
@@ -262,7 +252,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       }
     }
     return counts;
-  }, [markets, liveRoundCount]);
+  }, [markets]);
 
   // SWR's `isLoading` is true on every fresh mount by default (it always
   // schedules a revalidation), independent of whether `fallbackData` is
@@ -287,7 +277,6 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
 
   const tabs: { id: PageTab; label: string; count: number }[] = [
     { id: "su", label: "SU", count: tabCounts.su },
-    { id: "live", label: "Live", count: tabCounts.live },
     { id: "mrep", label: "M-Rep", count: tabCounts.mrep },
     { id: "hrep", label: "H-Rep", count: tabCounts.hrep },
     { id: "hsr", label: "HSR", count: tabCounts.hsr },
@@ -319,31 +308,16 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
-          const isLive = tab.id === "live";
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
                 isActive
-                  ? isLive
-                    ? "border-crimson bg-crimson text-black"
-                    : "border-acid bg-acid text-black"
-                  : isLive
-                  ? "border-crimson/60 text-crimson hover:border-crimson hover:text-crimson"
+                  ? "border-acid bg-acid text-black"
                   : "border-white/30 text-steel hover:border-white hover:text-foreground"
               }`}
             >
-              {isLive && (
-                <span className="relative flex h-1.5 w-1.5">
-                  <span
-                    className={`absolute inline-flex h-full w-full animate-ping opacity-75 ${
-                      isActive ? "bg-black" : "bg-crimson"
-                    }`}
-                  />
-                  <span className={`relative inline-flex h-1.5 w-1.5 ${isActive ? "bg-black" : "bg-crimson"}`} />
-                </span>
-              )}
               <span>{tab.label}</span>
               <span
                 className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
@@ -360,22 +334,6 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
       {/* Tab content — only the active tab renders */}
       {activeTab === "su" && <FeaturedHero markets={markets} />}
       {activeTab === "su" && <CategoryTabPanel def={SU_TAB_DEF} markets={otherSuMarkets} />}
-
-      {activeTab === "live" &&
-        (hasLiveTrack ? (
-          <section className="space-y-3">
-            <p className="font-mono text-[11px] text-steel">A new round opens every 5 minutes.</p>
-            <div className="grid gap-3.5 md:grid-cols-2">
-              {prezMarket && <LiveRoundCard parentMarketId={prezMarket.id} roleTitle="SU President" />}
-              {gensecMarket && <LiveRoundCard parentMarketId={gensecMarket.id} roleTitle="SU General Secretary" />}
-            </div>
-          </section>
-        ) : (
-          <div className="border-2 border-dashed border-white/30 p-8 text-center">
-            <h3 className="font-mono text-sm font-bold uppercase text-foreground">No live rounds right now</h3>
-            <p className="font-mono text-xs text-steel">Live rounds run while the SU races are open.</p>
-          </div>
-        ))}
 
       {CATEGORY_TABS.map(
         (def) =>

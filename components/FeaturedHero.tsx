@@ -5,35 +5,22 @@ import useSWR from "swr";
 import type { SnapshotMarket } from "@/lib/types";
 import { formatPoints, formatPrice, timeUntil } from "@/lib/format";
 import { getOutcomeColor } from "@/lib/colors";
-import { createClient } from "@/lib/supabase/client";
 import SpotlightBorder from "@/components/SpotlightBorder";
-
-const SPARKLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // Keyed by outcome_id, values are `price_after` in chronological order —
 // exactly what's already stored per trade row (0001_schema.sql), so this
 // needs no LMSR replay the way PriceChart's full history chart does.
 type SparklineMap = Map<string, number[]>;
 
+// Routed through a cached server endpoint (not a direct browser->Supabase
+// query) so concurrent viewers share one upstream query per cache window
+// instead of one per open tab — same fix /api/live-rounds already applied
+// to the same class of problem.
 async function fetchSparklines(marketIds: string[]): Promise<SparklineMap> {
-  const supabase = createClient();
-  const since = new Date(Date.now() - SPARKLINE_WINDOW_MS).toISOString();
-  const { data, error } = await supabase
-    .from("trades")
-    .select("outcome_id, price_after, created_at")
-    .in("market_id", marketIds)
-    .gte("created_at", since)
-    .order("created_at", { ascending: true })
-    .limit(2000);
-  if (error) throw error;
-
-  const byOutcome: SparklineMap = new Map();
-  for (const row of data ?? []) {
-    const list = byOutcome.get(row.outcome_id) ?? [];
-    list.push(Number(row.price_after));
-    byOutcome.set(row.outcome_id, list);
-  }
-  return byOutcome;
+  const res = await fetch(`/api/sparklines?ids=${marketIds.join(",")}`);
+  if (!res.ok) throw new Error(`sparklines fetch failed: ${res.status}`);
+  const { sparklines } = (await res.json()) as { sparklines: Record<string, number[]> };
+  return new Map(Object.entries(sparklines));
 }
 
 export default function FeaturedHero({ markets }: { markets: SnapshotMarket[] }) {

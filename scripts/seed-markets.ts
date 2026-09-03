@@ -507,8 +507,7 @@ async function refreshSnapshot() {
   const { data: markets, error: marketsErr } = await supabase
     .from("markets")
     .select("id, slug, question, description, category, status, closes_at, b")
-    .neq("status", "draft")
-    .neq("category", "Live Round");
+    .neq("status", "draft");
 
   if (marketsErr || !markets) {
     console.error("Failed to query markets for snapshot:", marketsErr?.message);

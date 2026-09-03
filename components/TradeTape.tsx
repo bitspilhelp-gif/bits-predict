@@ -1,7 +1,6 @@
 "use client";
 
 import useSWR from "swr";
-import { createClient } from "@/lib/supabase/client";
 import { formatPoints, formatShares, formatPrice } from "@/lib/format";
 import { LoadingLogo } from "@/components/Logo";
 
@@ -15,16 +14,14 @@ type TapeRow = {
   outcomes: { label: string } | null;
 };
 
+// Routed through a cached server endpoint (not a direct browser->Supabase
+// query) so concurrent viewers of the same market share one upstream query
+// per cache window instead of one per open tab.
 async function fetchTape(marketId: string): Promise<TapeRow[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("trades")
-    .select("id, shares, cost, price_after, created_at, profiles(display_name), outcomes(label)")
-    .eq("market_id", marketId)
-    .order("created_at", { ascending: false })
-    .limit(20);
-  if (error) throw error;
-  return (data ?? []) as unknown as TapeRow[];
+  const res = await fetch(`/api/markets/${marketId}/tape`);
+  if (!res.ok) throw new Error(`trade tape fetch failed: ${res.status}`);
+  const { trades } = (await res.json()) as { trades: TapeRow[] };
+  return trades;
 }
 
 export default function TradeTape({ marketId }: { marketId: string }) {

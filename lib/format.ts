@@ -10,13 +10,6 @@ export function formatShares(n: number): string {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 }
 
-/** Live `M:SS` countdown — for short-lived (minutes, not days) windows like a round market. */
-export function formatCountdown(closesAt: string): string {
-  const ms = Math.max(0, new Date(closesAt).getTime() - Date.now());
-  const sec = Math.ceil(ms / 1000);
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-}
-
 /** Absolute clock time in IST, explicit about the timezone rather than
  * relying on the viewer's browser defaulting to it correctly. */
 export function formatTimeIST(iso: string): string {

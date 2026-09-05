@@ -45,6 +45,10 @@ export default function TradeTape({ marketId }: { marketId: string }) {
     <ul className="divide-y divide-white/10 font-mono text-xs">
       {data.map((t) => {
         const isBuy = t.shares > 0;
+        let displayName = (t.profiles?.display_name ?? "").trim();
+        if (displayName.startsWith("@")) displayName = displayName.slice(1);
+        if (displayName.includes("@")) displayName = displayName.split("@")[0].trim();
+        const handle = displayName || "trader";
         return (
           <li key={t.id} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
@@ -53,7 +57,7 @@ export default function TradeTape({ marketId }: { marketId: string }) {
               </span>{" "}
               <span className="text-steel">{formatShares(Math.abs(t.shares))} sh</span>{" "}
               <span className="font-medium text-foreground">{t.outcomes?.label ?? "—"}</span>{" "}
-              <span className="text-steel">@{t.profiles?.display_name ?? "trader"}</span>
+              <span className="text-steel">@{handle}</span>
             </div>
             <div className="shrink-0 text-right tabular-nums text-steel">
               <span className="font-bold text-foreground">{formatPoints(Math.abs(t.cost))} pts</span>{" "}

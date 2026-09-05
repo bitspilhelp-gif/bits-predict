@@ -74,7 +74,7 @@ export async function getSnapshotFromDb(): Promise<Snapshot> {
   // needed on the client (BUILD_SPEC.md §5, "do not compute ... in a
   // per-viewer query").
   const [{ data: profiles }, { data: positions }] = await Promise.all([
-    supabase.from("profiles").select("id, display_name, balance, is_admin"),
+    supabase.from("profiles").select("id, display_name, balance, is_admin, excluded_from_leaderboard"),
     supabase.from("positions").select("user_id, outcome_id, shares"),
   ]);
 
@@ -89,11 +89,17 @@ export async function getSnapshotFromDb(): Promise<Snapshot> {
   }
 
   const leaderboard: SnapshotLeaderboardEntry[] = (profiles ?? [])
-    .filter((p) => !p.is_admin)
-    .map((p) => ({
-      display_name: p.display_name,
-      net_worth: netWorthByUser.get(p.id) ?? Number(p.balance),
-    }))
+    .filter((p) => !p.is_admin && !p.excluded_from_leaderboard)
+    .map((p) => {
+      let name = (p.display_name ?? "").trim();
+      if (name.includes("@")) {
+        name = name.split("@")[0].trim();
+      }
+      return {
+        display_name: name || "trader",
+        net_worth: netWorthByUser.get(p.id) ?? Number(p.balance),
+      };
+    })
     .sort((a, b) => b.net_worth - a.net_worth)
     .slice(0, 20);
 

@@ -255,3 +255,80 @@ export async function voidMarket(
   revalidatePath("/admin");
   return { ok: true };
 }
+
+export async function excludeEmailsFromLeaderboard(
+  _prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const check = await requireAdmin();
+  if ("error" in check) return check.error;
+
+  const rawEmails = String(formData.get("emails") ?? "").trim();
+  const emails = rawEmails
+    .split(/[\n,;]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (emails.length === 0) {
+    return { ok: false, error: "Please provide at least one email address." };
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ excluded_from_leaderboard: true })
+    .in("email", emails)
+    .select("email");
+
+  if (error) return { ok: false, error: error.message };
+
+  await admin.from("admin_log").insert({
+    actor: check.userId,
+    action: "exclude_from_leaderboard",
+    detail: { requested: emails, updated: (data ?? []).map((d) => d.email) },
+  });
+
+  await triggerSnapshotRefresh();
+  revalidatePath("/admin");
+  revalidatePath("/leaderboard");
+  return { ok: true };
+}
+
+export async function includeEmailsInLeaderboard(
+  _prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const check = await requireAdmin();
+  if ("error" in check) return check.error;
+
+  const rawEmails = String(formData.get("emails") ?? "").trim();
+  const emails = rawEmails
+    .split(/[\n,;]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (emails.length === 0) {
+    return { ok: false, error: "Please provide at least one email address." };
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ excluded_from_leaderboard: false })
+    .in("email", emails)
+    .select("email");
+
+  if (error) return { ok: false, error: error.message };
+
+  await admin.from("admin_log").insert({
+    actor: check.userId,
+    action: "include_in_leaderboard",
+    detail: { requested: emails, updated: (data ?? []).map((d) => d.email) },
+  });
+
+  await triggerSnapshotRefresh();
+  revalidatePath("/admin");
+  revalidatePath("/leaderboard");
+  return { ok: true };
+}
+

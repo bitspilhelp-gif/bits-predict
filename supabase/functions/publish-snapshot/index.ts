@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     await Promise.all([
       supabase.from("outcomes").select("id, market_id, label, ord, q").in("market_id", guard),
       supabase.rpc("market_volume_24h"),
-      supabase.from("profiles").select("id, display_name, balance, is_admin"),
+      supabase.from("profiles").select("id, display_name, balance, is_admin, excluded_from_leaderboard"),
       supabase.from("positions").select("user_id, outcome_id, shares"),
     ]);
 
@@ -115,9 +115,18 @@ Deno.serve(async (req) => {
     netWorthByUser.set(pos.user_id, (netWorthByUser.get(pos.user_id) ?? 0) + Number(pos.shares) * price);
   }
 
-  const leaderboard = (((profiles as (ProfileRow & { is_admin?: boolean })[] | null) ?? []))
-    .filter((p) => !p.is_admin)
-    .map((p) => ({ display_name: p.display_name, net_worth: netWorthByUser.get(p.id) ?? Number(p.balance) }))
+  const leaderboard = (((profiles as (ProfileRow & { is_admin?: boolean; excluded_from_leaderboard?: boolean })[] | null) ?? []))
+    .filter((p) => !p.is_admin && !p.excluded_from_leaderboard)
+    .map((p) => {
+      let name = (p.display_name ?? "").trim();
+      if (name.includes("@")) {
+        name = name.split("@")[0].trim();
+      }
+      return {
+        display_name: name || "trader",
+        net_worth: netWorthByUser.get(p.id) ?? Number(p.balance),
+      };
+    })
     .sort((a, b) => b.net_worth - a.net_worth)
     .slice(0, 20);
 

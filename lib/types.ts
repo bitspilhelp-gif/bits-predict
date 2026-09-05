@@ -8,6 +8,7 @@ export type Profile = {
   avatar_url: string | null;
   balance: number;
   is_admin: boolean;
+  excluded_from_leaderboard?: boolean;
   created_at: string;
 };
 

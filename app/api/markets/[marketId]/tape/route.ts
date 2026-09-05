@@ -23,8 +23,22 @@ export async function GET(
       .limit(TAPE_LIMIT);
     if (error) throw new Error(error.message);
 
+    const trades = (data ?? []).map((t) => {
+      const p = (Array.isArray(t.profiles) ? t.profiles[0] : t.profiles) as { display_name?: string | null } | null;
+      let name = (p?.display_name ?? "").trim();
+      if (name.includes("@")) {
+        name = name.split("@")[0].trim();
+      }
+      return {
+        ...t,
+        profiles: {
+          display_name: name || "trader",
+        },
+      };
+    });
+
     return NextResponse.json(
-      { trades: data ?? [] },
+      { trades },
       { headers: { "Cache-Control": "s-maxage=3, stale-while-revalidate=12" } }
     );
   } catch (err) {

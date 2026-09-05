@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import CreateMarketForm from "@/components/admin/CreateMarketForm";
 import MarketAdminCard from "@/components/admin/MarketAdminCard";
 import AnnouncementForm from "@/components/admin/AnnouncementForm";
+import ExcludeLeaderboardForm from "@/components/admin/ExcludeLeaderboardForm";
 import type { Market, Outcome, Announcement } from "@/lib/types";
 
 export default async function AdminPage() {
@@ -54,6 +55,8 @@ export default async function AdminPage() {
       <CreateMarketForm />
 
       <AnnouncementForm initialBody={(announcement as Announcement | null)?.body ?? ""} />
+
+      <ExcludeLeaderboardForm />
 
       <section>
         <h2 className="mb-3 text-sm font-medium text-zinc-500">Markets</h2>

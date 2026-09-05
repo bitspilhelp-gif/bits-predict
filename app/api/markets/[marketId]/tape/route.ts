@@ -17,25 +17,39 @@ export async function GET(
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("trades")
-      .select("id, shares, cost, price_after, created_at, profiles(display_name), outcomes(label)")
+      .select("id, shares, cost, price_after, created_at, profiles(display_name, is_admin, excluded_from_leaderboard), outcomes(label)")
       .eq("market_id", marketId)
       .order("created_at", { ascending: false })
       .limit(TAPE_LIMIT);
     if (error) throw new Error(error.message);
 
-    const trades = (data ?? []).map((t) => {
-      const p = (Array.isArray(t.profiles) ? t.profiles[0] : t.profiles) as { display_name?: string | null } | null;
-      let name = (p?.display_name ?? "").trim();
-      if (name.includes("@")) {
-        name = name.split("@")[0].trim();
-      }
-      return {
-        ...t,
-        profiles: {
-          display_name: name || "trader",
-        },
-      };
-    });
+    const trades = (data ?? [])
+      .filter((t) => {
+        const p = (Array.isArray(t.profiles) ? t.profiles[0] : t.profiles) as {
+          display_name?: string | null;
+          is_admin?: boolean;
+          excluded_from_leaderboard?: boolean;
+        } | null;
+        return !p?.is_admin && !p?.excluded_from_leaderboard;
+      })
+      .map((t) => {
+        const p = (Array.isArray(t.profiles) ? t.profiles[0] : t.profiles) as { display_name?: string | null } | null;
+        let name = (p?.display_name ?? "").trim();
+        if (name.includes("@")) {
+          name = name.split("@")[0].trim();
+        }
+        return {
+          id: t.id,
+          shares: t.shares,
+          cost: t.cost,
+          price_after: t.price_after,
+          created_at: t.created_at,
+          outcomes: t.outcomes,
+          profiles: {
+            display_name: name || "trader",
+          },
+        };
+      });
 
     return NextResponse.json(
       { trades },

@@ -66,11 +66,11 @@ export default function Nav({ profile }: { profile: Profile | null }) {
   }
 
   const links = [
-    { href: "/", label: "Markets" },
-    { href: "/learn", label: "Learn" },
-    ...(profile ? [{ href: "/portfolio", label: "Portfolio" }] : []),
+    { href: "/", label: "Overview" },
     { href: "/leaderboard", label: "Leaderboard" },
     { href: "/announcements", label: "Announcements" },
+    { href: "/learn", label: "How It Worked" },
+    ...(profile ? [{ href: "/portfolio", label: "Portfolio" }] : []),
     ...(profile?.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
 
@@ -109,8 +109,12 @@ export default function Nav({ profile }: { profile: Profile | null }) {
       </form>
     </div>
   ) : (
-    <SignInButton variant="nav" label="Sign in with Google" />
+    <div className="flex items-center gap-1.5 border border-acid/50 bg-acid/10 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-acid">
+      <span className="h-1.5 w-1.5 bg-acid animate-pulse" />
+      <span>Concluded</span>
+    </div>
   );
+
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-white bg-black">

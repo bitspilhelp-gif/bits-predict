@@ -236,21 +236,16 @@ export default function TradePanel({
     );
   }
 
-  if (userId === null) {
+  if (!marketOpen || userId === null) {
     return (
-      <div className="border-2 border-white bg-black p-5 text-center shadow-brutal">
-        <p className="mb-3 font-mono text-xs text-steel">
-          Sign in with your campus Google account to place predictions.
+      <div className="border-2 border-white bg-black p-5 text-center shadow-brutal space-y-2">
+        <div className="flex items-center justify-center gap-1.5 font-mono text-xs font-bold uppercase text-acid">
+          <span className="h-1.5 w-1.5 bg-acid" />
+          <span>Market {status === "resolved" ? "Resolved" : "Concluded"}</span>
+        </div>
+        <p className="font-mono text-xs text-steel">
+          Trading has officially ended for BITS Predict 2026. Final odds and price history are archived on this page.
         </p>
-        <SignInButton variant="hero" label="Sign in with Google" />
-      </div>
-    );
-  }
-
-  if (!marketOpen) {
-    return (
-      <div className="border-2 border-white/30 bg-black p-4 text-center font-mono text-xs text-steel">
-        This market is {status}.
       </div>
     );
   }

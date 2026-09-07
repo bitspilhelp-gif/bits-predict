@@ -44,15 +44,12 @@ export default function FeaturedHero({ markets }: { markets: SnapshotMarket[] })
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping bg-acid opacity-75" />
-            <span className="relative inline-flex h-2.5 w-2.5 bg-acid" />
-          </span>
+          <span className="relative flex h-2 w-2 bg-acid" />
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
-            SU Executive Spotlight
+            SU Executive Races · Final Odds
           </h2>
         </div>
-        <span className="font-mono text-[11px] font-bold uppercase text-cyan">Live Campus Odds</span>
+        <span className="font-mono text-[11px] font-bold uppercase text-cyan">Concluded</span>
       </div>
 
       <div className="grid gap-3.5 md:grid-cols-2">
@@ -154,7 +151,7 @@ function SpotlightCard({
             href={`/m/${market.slug}`}
             className="inline-flex items-center gap-1 font-bold uppercase text-acid hover:text-foreground"
           >
-            <span>Trade {roleTitle}</span>
+            <span>View {roleTitle} Results</span>
             <span>→</span>
           </Link>
         </div>

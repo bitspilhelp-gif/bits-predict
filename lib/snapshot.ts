@@ -101,7 +101,8 @@ export async function getSnapshotFromDb(): Promise<Snapshot> {
       };
     })
     .sort((a, b) => b.net_worth - a.net_worth)
-    .slice(0, 20);
+    .slice(0, 100);
+
 
   return {
     generated_at: new Date().toISOString(),

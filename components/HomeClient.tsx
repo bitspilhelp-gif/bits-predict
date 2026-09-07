@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useSnapshot } from "@/lib/useSnapshot";
 import MarketCard from "@/components/MarketCard";
 import FeaturedHero from "@/components/FeaturedHero";
+import ThankYouBanner from "@/components/ThankYouBanner";
+import LeaderboardView from "@/components/LeaderboardView";
 import { Logo, LoadingLogo } from "@/components/Logo";
 import type { Snapshot, SnapshotMarket } from "@/lib/types";
 import { formatPoints } from "@/lib/format";
@@ -28,9 +30,6 @@ function getMarketCategory(m: SnapshotMarket): CategoryId | "other" {
     return "su";
   }
 
-  // Checked before H-Rep: "Hostel Sports Representative" contains the
-  // substring "hostel" too, so the loose H-Rep check below would catch
-  // every HSR market first if these were in the other order.
   if (
     cat.includes("sports") ||
     cat.includes("hsr") ||
@@ -81,14 +80,11 @@ type PageTab = "su" | "mrep" | "hrep" | "hsr" | "drep";
 
 type CategoryTabDef = { id: string; label: string; emptyTitle: string; emptyBody: string };
 
-// Rendered below FeaturedHero's two spotlight cards — every other "su"
-// market (e.g. side-bet markets like manifesto races) that isn't one of
-// the two headline races, which FeaturedHero renders on its own.
 const SU_TAB_DEF: CategoryTabDef = {
   id: "su",
   label: "SU",
-  emptyTitle: "More SU Markets",
-  emptyBody: "Other Students' Union markets will appear here as they're opened.",
+  emptyTitle: "No Other SU Markets",
+  emptyBody: "Other Students' Union markets are archived.",
 };
 
 const CATEGORY_TABS: { id: "mrep" | "hrep" | "hsr" | "drep"; label: string; emptyTitle: string; emptyBody: string }[] = [
@@ -96,25 +92,25 @@ const CATEGORY_TABS: { id: "mrep" | "hrep" | "hsr" | "drep"; label: string; empt
     id: "mrep",
     label: "M-Rep",
     emptyTitle: "Mess Representative (M-Rep) Markets",
-    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
+    emptyBody: "Nominations & results archive for Mess Representatives.",
   },
   {
     id: "hrep",
     label: "H-Rep",
     emptyTitle: "Hostel Representative (H-Rep) Markets",
-    emptyBody: "Nominations will appear here once officially declared by the Election Commission.",
+    emptyBody: "Nominations & results archive for Hostel Representatives.",
   },
   {
     id: "hsr",
     label: "HSR",
     emptyTitle: "Hostel Sports Representative (HSR) Markets",
-    emptyBody: "Sports Representative election markets will open once candidate lists are announced.",
+    emptyBody: "Sports Representative election markets archive.",
   },
   {
     id: "drep",
     label: "D-Rep",
     emptyTitle: "Day Scholar Representative (D-Rep) Markets",
-    emptyBody: "This market will appear here once officially declared by the Election Commission.",
+    emptyBody: "Day Scholar Representative election archive.",
   },
 ];
 
@@ -127,8 +123,6 @@ function matchesSearch(m: SnapshotMarket, query: string): boolean {
   );
 }
 
-// One category tab's content: its own search bar, an open-markets grid
-// ranked by 24h volume (hottest first), and a resolved sub-section if any.
 function CategoryTabPanel({
   def,
   markets,
@@ -138,30 +132,21 @@ function CategoryTabPanel({
 }) {
   const [search, setSearch] = useState("");
 
-  const openMarkets = useMemo(
-    () => markets.filter((m) => m.status === "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0)),
-    [markets]
-  );
-  const resolvedMarkets = useMemo(
-    () => markets.filter((m) => m.status !== "open").sort((a, b) => (b.volume_24h ?? 0) - (a.volume_24h ?? 0)),
-    [markets]
-  );
-
-  const filteredOpen = useMemo(() => {
-    if (!search.trim()) return openMarkets;
-    return openMarkets.filter((m) => matchesSearch(m, search));
-  }, [openMarkets, search]);
+  const filtered = useMemo(() => {
+    if (!search.trim()) return markets;
+    return markets.filter((m) => matchesSearch(m, search));
+  }, [markets, search]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3 border-2 border-white/20 px-4 py-3">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">Search</span>
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 border-2 border-white/20 bg-black px-4 py-3">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">Search {def.label}</span>
         <div className="relative max-w-xs flex-1">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`SEARCH ${def.label}…`}
+            placeholder={`FILTER ${def.label} MARKETS…`}
             className="w-full border-2 border-white/30 bg-black py-1.5 pl-3 pr-8 font-mono text-xs uppercase text-foreground placeholder-steel focus:border-acid focus:outline-none"
           />
           {search && (
@@ -175,9 +160,9 @@ function CategoryTabPanel({
         </div>
       </div>
 
-      {filteredOpen.length > 0 ? (
+      {filtered.length > 0 ? (
         <section className="grid gap-3 sm:grid-cols-2">
-          {filteredOpen.map((m) => (
+          {filtered.map((m) => (
             <MarketCard key={m.id} market={m} />
           ))}
         </section>
@@ -195,19 +180,6 @@ function CategoryTabPanel({
             </div>
           )}
         </div>
-      )}
-
-      {resolvedMarkets.length > 0 && !search.trim() && (
-        <section className="border-t-2 border-white/20 pt-4">
-          <h2 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-steel">
-            Closed &amp; Resolved
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {resolvedMarkets.map((m) => (
-              <MarketCard key={m.id} market={m} />
-            ))}
-          </div>
-        </section>
       )}
     </div>
   );
@@ -228,24 +200,16 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     return map;
   }, [markets]);
 
-  // FeaturedHero already renders these two headline races as spotlight
-  // cards — everything else tagged "su" (e.g. manifesto side markets)
-  // lists below them so it isn't just invisible on the SU tab.
   const otherSuMarkets = useMemo(
     () => marketsByCategory.su.filter((m) => m.slug !== "su-president-2026" && m.slug !== "su-gensec-2026"),
     [marketsByCategory]
   );
 
-  const openMarketsCount = useMemo(
-    () => markets.filter((m) => m.status === "open").length,
-    [markets]
-  );
-  const total24hVolume = useMemo(() => markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0), [markets]);
+  const totalVolume = useMemo(() => markets.reduce((acc, m) => acc + (m.volume_24h ?? 0), 0), [markets]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<PageTab, number> = { su: 0, mrep: 0, hrep: 0, hsr: 0, drep: 0 };
     for (const m of markets) {
-      if (m.status !== "open") continue;
       const cat = getMarketCategory(m);
       if (cat === "su" || cat === "mrep" || cat === "hrep" || cat === "hsr" || cat === "drep") {
         counts[cat]++;
@@ -254,15 +218,10 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     return counts;
   }, [markets]);
 
-  // SWR's `isLoading` is true on every fresh mount by default (it always
-  // schedules a revalidation), independent of whether `fallbackData` is
-  // already present — so this must check for the absence of data, not
-  // just the loading flag, or SSR-prefetched pages would flash this
-  // skeleton despite already having real content to show.
   if (isLoading && !snapshot) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center p-4">
-        <LoadingLogo label="Loading markets…" />
+        <LoadingLogo label="Loading BITS Predict archive…" />
       </main>
     );
   }
@@ -270,7 +229,7 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
   if (error || !snapshot) {
     return (
       <main className="mx-auto max-w-5xl p-4 font-mono text-sm text-crimson">
-        COULDN&apos;T LOAD MARKETS. PLEASE REFRESH THE PAGE.
+        COULDN&apos;T LOAD SNAPSHOT. PLEASE REFRESH THE PAGE.
       </main>
     );
   }
@@ -283,64 +242,90 @@ export default function HomeClient({ initialSnapshot }: { initialSnapshot?: Snap
     { id: "drep", label: "D-Rep", count: tabCounts.drep },
   ];
 
-  return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4">
-      {/* Top Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Logo size={36} className="shrink-0 text-acid" />
-          <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">
-            Election Markets
-          </h1>
-        </div>
-        <div className="flex items-center gap-3 font-mono text-xs text-steel">
-          <span>
-            <strong className="font-bold text-acid">{openMarketsCount}</strong> ACTIVE MARKETS
-          </span>
-          <span className="text-white/20">·</span>
-          <span>
-            <strong className="font-bold text-foreground">{formatPoints(total24hVolume)}</strong> PTS 24H VOL
-          </span>
-        </div>
-      </div>
+  const topTrader = snapshot.leaderboard[0];
 
-      {/* Horizontal tab switcher */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-white/20 pb-3">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
-                isActive
-                  ? "border-acid bg-acid text-black"
-                  : "border-white/30 text-steel hover:border-white hover:text-foreground"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
-                  isActive ? "bg-black/20 text-black" : "bg-white/10 text-steel"
+  return (
+    <main className="mx-auto max-w-5xl space-y-10 p-4 py-8">
+      {/* 1. Thank You Note Banner */}
+      <ThankYouBanner
+        totalVolume={totalVolume}
+        marketCount={markets.length}
+        traderCount={snapshot.leaderboard.length}
+        topTraderName={topTrader?.display_name}
+        topTraderPoints={topTrader?.net_worth}
+      />
+
+      {/* 2. Official Leaderboard Front and Center */}
+      <LeaderboardView
+        leaderboard={snapshot.leaderboard}
+        title="Official Trader Leaderboard"
+        subtitle="Final rankings marked to resolved election outcomes & final portfolio net worth."
+        showPodium={true}
+      />
+
+      {/* 3. Concluded Markets Section */}
+      <section id="markets" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-white/20 pb-3">
+          <div className="flex items-center gap-3">
+            <Logo size={32} className="shrink-0 text-cyan" />
+            <div>
+              <h2 className="text-xl font-bold uppercase tracking-tight text-foreground sm:text-2xl">
+                Concluded Election Markets
+              </h2>
+              <p className="mt-0.5 font-mono text-xs text-steel">
+                Browse final odds, winning candidates, and probability histories across all union races.
+              </p>
+            </div>
+          </div>
+          <div className="font-mono text-xs text-steel">
+            <span>
+              <strong className="font-bold text-foreground">{markets.length}</strong> MARKETS ARCHIVED
+            </span>
+            <span className="mx-2 text-white/20">·</span>
+            <span>
+              <strong className="font-bold text-acid">{formatPoints(totalVolume)}</strong> PTS TOTAL VOL
+            </span>
+          </div>
+        </div>
+
+        {/* Horizontal Category Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 border-2 px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
+                  isActive
+                    ? "border-acid bg-acid text-black shadow-brutal-acid"
+                    : "border-white/30 bg-black text-steel hover:border-white hover:text-foreground"
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 text-[10px] tabular-nums ${
+                    isActive ? "bg-black/20 text-black" : "bg-white/10 text-steel"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Tab content — only the active tab renders */}
-      {activeTab === "su" && <FeaturedHero markets={markets} />}
-      {activeTab === "su" && <CategoryTabPanel def={SU_TAB_DEF} markets={otherSuMarkets} />}
+        {/* Tab content */}
+        {activeTab === "su" && <FeaturedHero markets={markets} />}
+        {activeTab === "su" && <CategoryTabPanel def={SU_TAB_DEF} markets={otherSuMarkets} />}
 
-      {CATEGORY_TABS.map(
-        (def) =>
-          activeTab === def.id && (
-            <CategoryTabPanel key={def.id} def={def} markets={marketsByCategory[def.id]} />
-          )
-      )}
+        {CATEGORY_TABS.map(
+          (def) =>
+            activeTab === def.id && (
+              <CategoryTabPanel key={def.id} def={def} markets={marketsByCategory[def.id]} />
+            )
+        )}
+      </section>
     </main>
   );
 }
